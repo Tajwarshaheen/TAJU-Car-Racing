@@ -1,0 +1,6 @@
+{
+  "name": "TAJU Car Racing",
+  "description": "TAJU Car Racing — Phase 1 mobile portrait racing game foundation with dark charcoal and racing red dashboard UI, garage, settings, and canvas engine shell.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

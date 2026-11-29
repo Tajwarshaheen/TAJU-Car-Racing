@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TAJU Car Racing</string>
+    <string name="brand_taju">TAJU</string>
+    <string name="brand_subtitle">CAR RACING</string>
+    <string name="phase_badge">TRACK READY • ARCADE PROTOTYPE</string>
+    <string name="label_best_score">BEST SCORE</string>
+    <string name="label_coin_balance">COIN BALANCE</string>
+    <string name="label_active_car">ACTIVE MACHINE</string>
+    <string name="action_play">PLAY</string>
+    <string name="action_play_subtitle">START LIVE RACE</string>
+    <string name="action_garage">GARAGE</string>
+    <string name="action_settings">SETTINGS</string>
+    <string name="action_back">BACK</string>
+    <string name="action_select_car">SELECT MACHINE</string>
+    <string name="label_selected">EQUIPPED</string>
+    <string name="label_locked">LOCKED</string>
+    <string name="garage_title">TAJU GARAGE</string>
+    <string name="garage_subtitle">SELECT YOUR RACING CHASSIS</string>
+    <string name="settings_title">RACE SETTINGS</string>
+    <string name="settings_subtitle">CONTROLS, AUDIO &amp; STORAGE</string>
+    <string name="setting_sound_fx">Engine &amp; UI Sound FX</string>
+    <string name="setting_music">Pit Radio &amp; Music</string>
+    <string name="setting_vibration">Haptic Kerb Feedback</string>
+    <string name="setting_control_scheme">Steering Control Mode</string>
+    <string name="setting_graphics">Canvas Render Quality</string>
+    <string name="setting_reset_progress">Reset Local Race Data</string>
+    <string name="hud_speed">KM/H</string>
+    <string name="hud_score">SCORE</string>
+    <string name="hud_dist">DIST</string>
+    <string name="hud_coins">COINS</string>
+    <string name="hud_pause">PAUSE</string>
+    <string name="hud_resume">RESUME</string>
+    <string name="game_paused_title">RACE PAUSED</string>
+    <string name="game_paused_subtitle">TAP RESUME TO RETURN TO TRACK</string>
+    <string name="game_over_title">CRASHED • GAME OVER</string>
+    <string name="game_over_subtitle">RACE TELEMETRY SUMMARY</string>
+    <string name="label_session_score">SCORE</string>
+    <string name="label_distance">DISTANCE</string>
+    <string name="label_coins_earned">COINS EARNED</string>
+    <string name="action_restart">RESTART</string>
+    <string name="action_main_menu">MAIN MENU</string>
+    <string name="cd_hero_car">TAJU Racing flagship red and carbon supercar</string>
+    <string name="cd_back_button">Return to Main Menu</string>
+    <string name="cd_steer_left">Steer Left</string>
+    <string name="cd_steer_right">Steer Right</string>
+</resources>

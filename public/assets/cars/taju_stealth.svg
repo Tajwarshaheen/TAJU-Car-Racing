@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" fill="none">
+  <defs>
+    <linearGradient id="stealthBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2D3342"/>
+      <stop offset="60%" stop-color="#151820"/>
+      <stop offset="100%" stop-color="#0A0B0E"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="210" cy="186" rx="170" ry="18" fill="#000" fill-opacity="0.7"/>
+  <path d="M42 138 L68 106 L142 74 L258 74 L326 104 L378 118 L384 144 L362 156 L54 156 Z" fill="url(#stealthBody)" stroke="#4B5563" stroke-width="2"/>
+  <path d="M58 148 L366 148" stroke="#E10600" stroke-width="3"/>
+  <path d="M142 79 L250 79 L298 106 L124 106 Z" fill="#0B0D12"/>
+  <path d="M352 122 L380 126 L372 136 L346 134 Z" fill="#FFFFFF"/>
+  <circle cx="118" cy="154" r="28" fill="#0A0B0E" stroke="#374151" stroke-width="4"/>
+  <circle cx="118" cy="154" r="14" fill="#1F2430" stroke="#FF2A1F" stroke-width="2.5"/>
+  <circle cx="308" cy="154" r="28" fill="#0A0B0E" stroke="#374151" stroke-width="4"/>
+  <circle cx="308" cy="154" r="14" fill="#1F2430" stroke="#FF2A1F" stroke-width="2.5"/>
+</svg>

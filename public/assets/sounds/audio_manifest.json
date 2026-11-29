@@ -1,0 +1,11 @@
+{
+  "phase": 1,
+  "status": "placeholder",
+  "plannedClips": [
+    "engine_idle.mp3",
+    "engine_accel.mp3",
+    "coin_pickup.mp3",
+    "collision_impact.mp3",
+    "menu_click.mp3"
+  ]
+}

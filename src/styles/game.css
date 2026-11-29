@@ -1,0 +1,557 @@
+:root {
+  --bg-void: #0a0b0e;
+  --bg-charcoal: #12141a;
+  --bg-panel: #191c24;
+  --bg-elevated: #222631;
+  --border-carbon: #2d3342;
+  --racing-red: #e10600;
+  --racing-red-bright: #ff2a1f;
+  --racing-red-dark: #990400;
+  --coin-gold: #ffb800;
+  --telemetry-cyan: #00e5ff;
+  --emerald-check: #10b981;
+  --text-white: #ffffff;
+  --text-mist: #9ca3af;
+  --text-dim: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-void);
+  color: var(--text-white);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+.taju-shell {
+  min-height: 100dvh;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(225, 6, 0, 0.16), transparent 60%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.02) 0 1px,
+      transparent 1px 44px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.02) 0 1px,
+      transparent 1px 44px
+    ),
+    linear-gradient(180deg, var(--bg-void) 0%, var(--bg-charcoal) 50%, var(--bg-void) 100%);
+}
+
+.taju-portrait-frame {
+  width: 100%;
+  max-width: 460px;
+  min-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.taju-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.taju-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.taju-brand-badge {
+  background: linear-gradient(90deg, var(--racing-red), var(--racing-red-bright));
+  color: var(--text-white);
+  font-weight: 900;
+  font-size: 1.25rem;
+  letter-spacing: 0.18em;
+  padding: 5px 12px;
+  border-radius: 7px;
+  box-shadow: 0 0 18px rgba(225, 6, 0, 0.45);
+}
+
+.taju-brand-sub {
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: 0.14em;
+  color: var(--text-white);
+}
+
+.taju-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(25, 28, 36, 0.9);
+  border: 1px solid var(--border-carbon);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-mist);
+}
+
+.taju-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--racing-red-bright);
+  box-shadow: 0 0 8px var(--racing-red-bright);
+}
+
+.taju-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.taju-stat-card {
+  position: relative;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-carbon);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.taju-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  background: var(--stat-accent, var(--racing-red-bright));
+}
+
+.taju-stat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.taju-stat-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-mist);
+}
+
+.taju-stat-value {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-white);
+  line-height: 1.2;
+}
+
+.taju-hero-card {
+  background: var(--bg-panel);
+  border: 1.5px solid rgba(255, 42, 31, 0.5);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(225, 6, 0, 0.14);
+}
+
+.taju-hero-visual {
+  position: relative;
+  height: 190px;
+  background: radial-gradient(circle at 50% 60%, rgba(225, 6, 0, 0.25), var(--bg-void) 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.taju-hero-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.85));
+}
+
+.taju-active-tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: rgba(10, 11, 14, 0.85);
+  border: 1px solid rgba(225, 6, 0, 0.6);
+  color: var(--racing-red-bright);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.taju-hero-body {
+  padding: 14px 16px 16px;
+}
+
+.taju-hero-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.taju-car-name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.taju-car-cat {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-mist);
+}
+
+.taju-spec-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--telemetry-cyan);
+  letter-spacing: 0.1em;
+}
+
+.taju-bars-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.taju-bar-label-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-mist);
+  margin-bottom: 4px;
+}
+
+.taju-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-void);
+  border: 1px solid var(--border-carbon);
+  overflow: hidden;
+}
+
+.taju-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.taju-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.taju-btn {
+  border: none;
+  cursor: pointer;
+  min-height: 54px;
+  border-radius: 16px;
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.taju-btn:active {
+  transform: scale(0.97);
+}
+
+.taju-btn-play {
+  width: 100%;
+  min-height: 64px;
+  background: linear-gradient(90deg, var(--racing-red-dark), var(--racing-red), var(--racing-red-bright));
+  border: 1.5px solid rgba(255, 42, 31, 0.8);
+  box-shadow: 0 8px 26px rgba(225, 6, 0, 0.42);
+  font-size: 1.2rem;
+}
+
+.taju-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.taju-btn-secondary {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-carbon);
+  font-size: 0.9rem;
+}
+
+.taju-btn-danger-outline {
+  background: transparent;
+  border: 1px solid rgba(225, 6, 0, 0.7);
+  color: var(--racing-red-bright);
+  width: 100%;
+}
+
+.taju-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.taju-back-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-carbon);
+  color: var(--text-white);
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.taju-screen-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.taju-screen-subtitle {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--racing-red-bright);
+}
+
+.taju-canvas-stage {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-void);
+}
+
+.taju-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.taju-hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  z-index: 10;
+}
+
+.taju-hud-metrics {
+  display: flex;
+  gap: 6px;
+}
+
+.taju-hud-pill {
+  background: rgba(25, 28, 36, 0.92);
+  border: 1px solid var(--border-carbon);
+  border-radius: 10px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.taju-hud-pill span {
+  font-size: 0.55rem;
+  color: var(--text-mist);
+  letter-spacing: 0.08em;
+}
+
+.taju-hud-pill strong {
+  font-size: 0.88rem;
+}
+
+.taju-overlay-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: none;
+}
+
+.taju-placeholder-box {
+  pointer-events: auto;
+  width: 100%;
+  background: rgba(25, 28, 36, 0.94);
+  border: 1.5px solid rgba(225, 6, 0, 0.7);
+  border-radius: 20px;
+  padding: 20px;
+  text-align: center;
+}
+
+.taju-telemetry-box {
+  background: var(--bg-void);
+  border: 1px solid var(--border-carbon);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.taju-telemetry-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+}
+
+.taju-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.taju-settings-group {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-carbon);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.taju-setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.taju-chip-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.taju-chip {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-carbon);
+  background: var(--bg-elevated);
+  color: var(--text-mist);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.taju-chip.active {
+  background: var(--racing-red);
+  border-color: var(--racing-red-bright);
+  color: var(--text-white);
+}
+
+.taju-footer {
+  text-align: center;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.taju-touch-controls {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.taju-steer-pad {
+  pointer-events: auto;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background: rgba(34, 38, 49, 0.78);
+  border: 1.5px solid var(--border-carbon);
+  color: var(--text-white);
+  font-size: 1.4rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.taju-steer-pad:active {
+  background: var(--racing-red);
+  border-color: var(--racing-red-bright);
+  transform: scale(0.95);
+}
+
+.taju-pause-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 11, 14, 0.74);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 20;
+}
+
+.taju-new-best-pill {
+  display: inline-block;
+  background: var(--coin-gold);
+  color: var(--bg-void);
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}

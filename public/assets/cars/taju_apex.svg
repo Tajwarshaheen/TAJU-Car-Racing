@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" fill="none">
+  <defs>
+    <linearGradient id="apexBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D1D5DB"/>
+      <stop offset="55%" stop-color="#6B7280"/>
+      <stop offset="100%" stop-color="#1F2937"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="210" cy="186" rx="170" ry="18" fill="#000" fill-opacity="0.7"/>
+  <path d="M38 136 L74 104 L148 68 L266 70 L334 104 L384 120 L386 144 L360 156 L52 156 Z" fill="url(#apexBody)" stroke="#E5E7EB" stroke-width="2"/>
+  <path d="M52 146 L368 146" stroke="#E10600" stroke-width="4"/>
+  <path d="M148 74 L256 75 L302 106 L128 106 Z" fill="#0A0B0E"/>
+  <path d="M352 122 L382 127 L374 136 L346 134 Z" fill="#00E5FF"/>
+  <circle cx="118" cy="154" r="28" fill="#0A0B0E" stroke="#9CA3AF" stroke-width="4"/>
+  <circle cx="118" cy="154" r="14" fill="#1F2430" stroke="#E10600" stroke-width="2.5"/>
+  <circle cx="308" cy="154" r="28" fill="#0A0B0E" stroke="#9CA3AF" stroke-width="4"/>
+  <circle cx="308" cy="154" r="14" fill="#1F2430" stroke="#E10600" stroke-width="2.5"/>
+</svg>

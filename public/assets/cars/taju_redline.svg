@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220" fill="none">
+  <defs>
+    <linearGradient id="redBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF2A1F"/>
+      <stop offset="55%" stop-color="#E10600"/>
+      <stop offset="100%" stop-color="#7A0300"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2B3345"/>
+      <stop offset="100%" stop-color="#0D1017"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="210" cy="186" rx="170" ry="18" fill="#000" fill-opacity="0.65"/>
+  <path d="M46 138 L66 108 L138 74 L256 72 L322 102 L374 114 L384 142 L364 156 L54 156 Z" fill="url(#redBody)" stroke="#FF5C52" stroke-width="2"/>
+  <path d="M138 78 L248 76 L296 106 L120 106 Z" fill="url(#glass)"/>
+  <path d="M352 122 L380 126 L372 136 L346 134 Z" fill="#00E5FF"/>
+  <path d="M46 132 L68 128 L66 140 L48 142 Z" fill="#FF2A1F"/>
+  <rect x="44" y="96" width="28" height="8" rx="3" fill="#191C24"/>
+  <circle cx="118" cy="154" r="28" fill="#0A0B0E" stroke="#2D3342" stroke-width="4"/>
+  <circle cx="118" cy="154" r="14" fill="#1F2430" stroke="#E10600" stroke-width="2.5"/>
+  <circle cx="308" cy="154" r="28" fill="#0A0B0E" stroke="#2D3342" stroke-width="4"/>
+  <circle cx="308" cy="154" r="14" fill="#1F2430" stroke="#E10600" stroke-width="2.5"/>
+</svg>
