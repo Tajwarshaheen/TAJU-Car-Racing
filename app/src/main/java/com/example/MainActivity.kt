@@ -55,15 +55,29 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
         composable(RacingRoutes.MAIN_MENU) {
             MainMenuScreen(
                 uiState = uiState,
-                onPlayClick = { navController.navigate(RacingRoutes.GAME_CANVAS) },
-                onGarageClick = { navController.navigate(RacingRoutes.GARAGE) },
-                onSettingsClick = { navController.navigate(RacingRoutes.SETTINGS) }
+                onPlayClick = {
+                    if (navController.currentDestination?.route == RacingRoutes.MAIN_MENU) {
+                        navController.navigate(RacingRoutes.GAME_CANVAS)
+                    }
+                },
+                onGarageClick = {
+                    if (navController.currentDestination?.route == RacingRoutes.MAIN_MENU) {
+                        navController.navigate(RacingRoutes.GARAGE)
+                    }
+                },
+                onSettingsClick = {
+                    if (navController.currentDestination?.route == RacingRoutes.MAIN_MENU) {
+                        navController.navigate(RacingRoutes.SETTINGS)
+                    }
+                }
             )
         }
         composable(RacingRoutes.GAME_CANVAS) {
             GameCanvasScreen(
                 uiState = uiState,
-                onBackClick = { navController.popBackStack() },
+                onBackClick = {
+                    navController.popBackStack(RacingRoutes.MAIN_MENU, inclusive = false)
+                },
                 onGameOver = { score, coinsEarned, distanceMeters ->
                     viewModel.recordRaceResult(
                         score = score,
@@ -80,7 +94,9 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
             GarageScreen(
                 uiState = uiState,
                 onSelectCar = viewModel::selectCar,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = {
+                    navController.popBackStack(RacingRoutes.MAIN_MENU, inclusive = false)
+                }
             )
         }
         composable(RacingRoutes.SETTINGS) {
@@ -92,7 +108,9 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
                 onSelectControlScheme = viewModel::setControlScheme,
                 onSelectGraphicsQuality = viewModel::setGraphicsQuality,
                 onResetProgress = viewModel::resetProgress,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = {
+                    navController.popBackStack(RacingRoutes.MAIN_MENU, inclusive = false)
+                }
             )
         }
         composable(RacingRoutes.GAME_OVER) {

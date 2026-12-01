@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -118,10 +124,25 @@ fun GameCanvasScreen(
         runCatching { focusRequester.requestFocus() }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && !sessionState.isGameOver) {
+                isPaused = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     // 60 FPS Racing Loop — reads currentSteer via rememberUpdatedState so steering is always live
     LaunchedEffect(isPaused, sessionState.isGameOver) {
         if (isPaused || sessionState.isGameOver) {
             touchSteer = SteerInput.NONE
+            leftKeyDown = false
+            rightKeyDown = false
             return@LaunchedEffect
         }
 
@@ -286,7 +307,9 @@ fun GameCanvasScreen(
                     border = BorderStroke(1.5.dp, RacingRed.copy(alpha = 0.75f))
                 ) {
                     Column(
-                        modifier = Modifier.padding(22.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -403,6 +426,8 @@ private fun perspectiveCenterX(z: Float, vanishX: Float, baseCenterX: Float): Fl
     return vanishX + (baseCenterX - vanishX) * perspectiveProgress(z)
 }
 
+private val LANE_DIVIDER_OFFSETS = floatArrayOf(-1f / 6f, 1f / 6f)
+
 private fun DrawScope.drawPseudo3DHighway(
     sessionState: com.example.game.RacingSessionState,
     carPrimary: Color,
@@ -413,6 +438,7 @@ private fun DrawScope.drawPseudo3DHighway(
 ) {
     val w = size.width
     val h = size.height
+    if (w <= 0f || h <= 0f) return
     val horizonY = h * 0.27f
 
     // Subtle vanishing point camera shift when steering
@@ -552,7 +578,7 @@ private fun DrawScope.drawPseudo3DHighway(
         val zEnd = (zStart + dashStep * 0.52f).coerceAtMost(1.02f)
         if (zEnd <= 0f || zStart >= 1f) continue
 
-        for (laneOffset in listOf(-1f / 6f, 1f / 6f)) {
+        for (laneOffset in LANE_DIVIDER_OFFSETS) {
             drawPerspectiveQuadSegment(
                 path = scratchPath,
                 z0 = zStart,

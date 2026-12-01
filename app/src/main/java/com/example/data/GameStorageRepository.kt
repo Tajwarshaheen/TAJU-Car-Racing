@@ -15,7 +15,7 @@ class GameStorageRepository(context: Context) {
         val bestScore = prefs.getInt(KEY_BEST_SCORE, 0)
         val coins = prefs.getInt(KEY_COINS, 0)
         val selectedCarId = prefs.getString(KEY_SELECTED_CAR, "taju_redline") ?: "taju_redline"
-        val unlockedCars = prefs.getStringSet(KEY_UNLOCKED_CARS, null)
+        val unlockedCars = prefs.getStringSet(KEY_UNLOCKED_CARS, null)?.toSet()
             ?: setOf("taju_redline", "taju_stealth")
 
         val controlSchemeName = prefs.getString(KEY_CONTROL_SCHEME, ControlScheme.TOUCH_LANES.name)

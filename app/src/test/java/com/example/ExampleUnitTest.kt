@@ -79,4 +79,36 @@ class ExampleUnitTest {
         assertEquals(0f, engine.state.smoothSteer, 0.001f)
         assertTrue(engine.state.traffic.isEmpty())
     }
+
+    @Test
+    fun engineCollectsCoinsAndAddsCoinScoreBonus() {
+        val engine = RacingEngine(Random(99))
+        var sawCoinCollected = false
+        for (i in 0 until 400) {
+            val current = engine.state
+            if (current.isGameOver) {
+                engine.reset()
+                continue
+            }
+            val targetCoin = current.coins.firstOrNull()
+            val dangerAhead = current.traffic.any {
+                kotlin.math.abs(it.xNorm - current.playerXNorm) < 0.2f && it.yNorm in 0.45f..0.78f
+            }
+            val steer = when {
+                dangerAhead && current.playerXNorm < 0.5f -> SteerInput.RIGHT
+                dangerAhead -> SteerInput.LEFT
+                targetCoin != null && targetCoin.xNorm < current.playerXNorm - 0.04f -> SteerInput.LEFT
+                targetCoin != null && targetCoin.xNorm > current.playerXNorm + 0.04f -> SteerInput.RIGHT
+                else -> SteerInput.NONE
+            }
+            val next = engine.step(deltaSeconds = 0.03f, steer = steer)
+            if (next.coinsCollected > 0) {
+                sawCoinCollected = true
+                val expectedScore = (next.distanceMeters * 2.5f).toInt() + next.coinsCollected * 50
+                assertEquals(expectedScore, next.score)
+                break
+            }
+        }
+        assertTrue("Expected at least one coin to be collected", sawCoinCollected)
+    }
 }

@@ -441,6 +441,7 @@ fun PerformanceStatBar(
 }
 
 fun Modifier.racingGridBackground(): Modifier = this.drawBehind {
+    if (size.width <= 0f || size.height <= 0f) return@drawBehind
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(CarbonVoid, PitCharcoal, CarbonVoid)

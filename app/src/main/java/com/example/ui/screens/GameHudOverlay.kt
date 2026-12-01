@@ -76,7 +76,12 @@ fun GameHudOverlay(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+        ) {
             HudMetricPill(
                 label = stringResource(R.string.hud_score),
                 value = score.toString(),
@@ -140,7 +145,7 @@ private fun HudMetricPill(
         border = BorderStroke(1.dp, CarbonStroke)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
