@@ -40,11 +40,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.GameUiState
+import com.example.model.MapCatalog
 import com.example.ui.components.TajuPrimaryButton
 import com.example.ui.components.TajuSecondaryButton
 import com.example.ui.components.TelemetryStatCard
 import com.example.ui.components.racingGridBackground
 import com.example.ui.theme.CarbonPanel
+import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
@@ -58,6 +60,8 @@ fun GameOverScreen(
     onMainMenuClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sessionMap = MapCatalog.getById(uiState.lastSessionMapId)
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -91,7 +95,7 @@ fun GameOverScreen(
                         Text(
                             text = "NEW BEST RECORD",
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = com.example.ui.theme.CarbonVoid
+                            color = CarbonVoid
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -105,7 +109,7 @@ fun GameOverScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.game_over_subtitle),
+                    text = "${sessionMap.name.uppercase()} • ${stringResource(R.string.game_over_subtitle)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = RacingRedBright,
                     textAlign = TextAlign.Center

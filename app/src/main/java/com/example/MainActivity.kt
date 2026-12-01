@@ -16,6 +16,7 @@ import com.example.ui.screens.GameCanvasScreen
 import com.example.ui.screens.GameOverScreen
 import com.example.ui.screens.GarageScreen
 import com.example.ui.screens.MainMenuScreen
+import com.example.ui.screens.MapSelectionScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.TajuRacingTheme
 import com.example.viewmodel.RacingViewModel
@@ -24,6 +25,7 @@ object RacingRoutes {
     const val MAIN_MENU = "main_menu"
     const val GAME_CANVAS = "game_canvas"
     const val GARAGE = "garage"
+    const val MAP_SELECTION = "map_selection"
     const val SETTINGS = "settings"
     const val GAME_OVER = "game_over"
 }
@@ -47,6 +49,8 @@ class MainActivity : ComponentActivity() {
 fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val sessionState by viewModel.raceSessionState.collectAsStateWithLifecycle()
+    val isRacePaused by viewModel.isRacePaused.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -57,12 +61,18 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
                 uiState = uiState,
                 onPlayClick = {
                     if (navController.currentDestination?.route == RacingRoutes.MAIN_MENU) {
+                        viewModel.startNewRace()
                         navController.navigate(RacingRoutes.GAME_CANVAS)
                     }
                 },
                 onGarageClick = {
                     if (navController.currentDestination?.route == RacingRoutes.MAIN_MENU) {
                         navController.navigate(RacingRoutes.GARAGE)
+                    }
+                },
+                onMapsClick = {
+                    if (navController.currentDestination?.route == RacingRoutes.MAIN_MENU) {
+                        navController.navigate(RacingRoutes.MAP_SELECTION)
                     }
                 },
                 onSettingsClick = {
@@ -75,15 +85,17 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
         composable(RacingRoutes.GAME_CANVAS) {
             GameCanvasScreen(
                 uiState = uiState,
+                sessionState = sessionState,
+                isPaused = isRacePaused,
+                onStepRace = viewModel::stepRace,
+                onSetPaused = viewModel::setRacePaused,
+                onRestartRace = viewModel::startNewRace,
                 onBackClick = {
                     navController.popBackStack(RacingRoutes.MAIN_MENU, inclusive = false)
                 },
-                onGameOver = { score, coinsEarned, distanceMeters ->
-                    viewModel.recordRaceResult(
-                        score = score,
-                        coinsEarned = coinsEarned,
-                        distanceMeters = distanceMeters
-                    )
+                onCycleCamera = viewModel::cycleCameraMode,
+                onGameOver = {
+                    viewModel.finishCurrentRaceIfNeeded()
                     navController.navigate(RacingRoutes.GAME_OVER) {
                         popUpTo(RacingRoutes.GAME_CANVAS) { inclusive = true }
                     }
@@ -94,8 +106,24 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
             GarageScreen(
                 uiState = uiState,
                 onSelectCar = viewModel::selectCar,
+                onPurchaseCar = viewModel::purchaseCar,
+                onOpenMapsClick = {
+                    if (navController.currentDestination?.route == RacingRoutes.GARAGE) {
+                        navController.navigate(RacingRoutes.MAP_SELECTION)
+                    }
+                },
                 onBackClick = {
                     navController.popBackStack(RacingRoutes.MAIN_MENU, inclusive = false)
+                }
+            )
+        }
+        composable(RacingRoutes.MAP_SELECTION) {
+            MapSelectionScreen(
+                uiState = uiState,
+                onSelectMap = viewModel::selectMap,
+                onPurchaseMap = viewModel::purchaseMap,
+                onBackClick = {
+                    navController.popBackStack()
                 }
             )
         }
@@ -117,6 +145,7 @@ fun TajuCarRacingApp(viewModel: RacingViewModel = viewModel()) {
             GameOverScreen(
                 uiState = uiState,
                 onRetryClick = {
+                    viewModel.startNewRace()
                     navController.navigate(RacingRoutes.GAME_CANVAS) {
                         popUpTo(RacingRoutes.GAME_OVER) { inclusive = true }
                     }

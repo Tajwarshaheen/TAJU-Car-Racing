@@ -1,10 +1,22 @@
 package com.example
 
+import android.content.SharedPreferences
+import com.example.data.GameStorageRepository
 import com.example.game.RacingEngine
+import com.example.game.SpeedConfig
 import com.example.game.SteerInput
+import com.example.model.CameraMode
+import com.example.model.CarBodyStyle
 import com.example.model.CarCatalog
 import com.example.model.ControlScheme
+import com.example.model.GameSettings
 import com.example.model.GameUiState
+import com.example.model.GraphicsQuality
+import com.example.model.MapCatalog
+import com.example.model.RaceCar
+import com.example.model.RacingStateActions
+import com.example.model.SceneryTheme
+import androidx.compose.ui.graphics.Color
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,21 +25,313 @@ import org.junit.Test
 
 class ExampleUnitTest {
     @Test
-    fun catalogHasExpectedCarsAndDefaults() {
-        assertEquals(3, CarCatalog.cars.size)
-        val defaultCar = CarCatalog.getById("taju_redline")
-        assertEquals("TAJU GT-R Redline", defaultCar.name)
-        assertTrue(defaultCar.defaultUnlocked)
+    fun mapCatalogHasSevenDistinctMapsAndDefaultUnlocked() {
+        assertEquals(7, MapCatalog.maps.size)
+        val expectedNames = listOf(
+            "City Highway",
+            "Desert Highway",
+            "Mountain Road",
+            "Forest Road",
+            "Coastal Highway",
+            "Snow Road",
+            "Night Highway"
+        )
+        assertEquals(expectedNames, MapCatalog.maps.map { it.name })
+        assertEquals(7, MapCatalog.maps.map { it.sceneryTheme }.distinct().size)
+        assertTrue(MapCatalog.getById("city_highway").defaultUnlocked)
+        assertTrue(MapCatalog.getById("night_highway").isNight)
     }
 
     @Test
-    fun initialUiStateHasZeroScoreAndValidSettings() {
+    fun carCatalogHasFifteenDistinctCarsWithFiveValidStatsAndThreeStarterUnlocks() {
+        assertEquals(15, CarCatalog.cars.size)
+        assertEquals(15, CarCatalog.cars.map { it.id }.distinct().size)
+        assertEquals(15, CarCatalog.cars.map { it.name }.distinct().size)
+
+        val starterCars = CarCatalog.cars.filter { it.defaultUnlocked }
+        assertTrue("Expected at least 3 starter unlocked cars", starterCars.size >= 3)
+
+        CarCatalog.cars.forEach { car ->
+            assertTrue(car.topSpeedStat in 0f..1f)
+            assertTrue(car.accelerationStat in 0f..1f)
+            assertTrue(car.brakingStat in 0f..1f)
+            assertTrue(car.handlingStat in 0f..1f)
+            assertTrue(car.nitroStat in 0f..1f)
+            if (!car.defaultUnlocked) {
+                assertTrue("Locked car ${car.id} should have positive price", car.unlockCost > 0)
+            }
+        }
+    }
+
+    @Test
+    fun initialUiStateHasExpectedDefaults() {
         val state = GameUiState()
         assertEquals(0, state.bestScore)
         assertEquals(0, state.coins)
         assertEquals("taju_redline", state.selectedCarId)
+        assertEquals("city_highway", state.selectedMapId)
+        assertTrue(state.unlockedCarIds.containsAll(listOf("taju_redline", "taju_stealth", "taju_ranger_suv")))
+        assertTrue("city_highway" in state.unlockedMapIds)
         assertEquals(ControlScheme.TOUCH_LANES, state.settings.controlScheme)
         assertTrue(state.settings.soundEnabled)
+        assertEquals(CameraMode.CHASE, state.cameraMode)
+    }
+
+    @Test
+    fun mapUnlockAndSelectionPreventsDuplicatePurchaseAndNegativeCoins() {
+        val desertCost = MapCatalog.getById("desert_highway").unlockCost
+        val poorState = GameUiState(coins = desertCost - 10)
+        val afterPoorPurchase = RacingStateActions.purchaseMap(poorState, "desert_highway")
+        assertEquals(desertCost - 10, afterPoorPurchase.coins)
+        assertFalse("desert_highway" in afterPoorPurchase.unlockedMapIds)
+        assertEquals("city_highway", afterPoorPurchase.selectedMapId)
+
+        val cannotSelectLocked = RacingStateActions.selectMap(poorState, "desert_highway")
+        assertEquals("city_highway", cannotSelectLocked.selectedMapId)
+
+        val richState = GameUiState(coins = desertCost + 100)
+        val purchased = RacingStateActions.purchaseMap(richState, "desert_highway")
+        assertEquals(100, purchased.coins)
+        assertTrue("desert_highway" in purchased.unlockedMapIds)
+        assertEquals("desert_highway", purchased.selectedMapId)
+
+        // Duplicate purchase must not deduct coins again
+        val duplicateAttempt = RacingStateActions.purchaseMap(purchased, "desert_highway")
+        assertEquals(100, duplicateAttempt.coins)
+        assertEquals("desert_highway", duplicateAttempt.selectedMapId)
+
+        val backToCity = RacingStateActions.selectMap(duplicateAttempt, "city_highway")
+        assertEquals("city_highway", backToCity.selectedMapId)
+    }
+
+    @Test
+    fun carPurchaseAndSelectionPreventsDuplicatePurchaseAndNegativeCoins() {
+        val targetCar = CarCatalog.getById("taju_cobalt_rs")
+        val poorState = GameUiState(coins = targetCar.unlockCost - 1)
+        val failedBuy = RacingStateActions.purchaseCar(poorState, targetCar.id)
+        assertEquals(targetCar.unlockCost - 1, failedBuy.coins)
+        assertFalse(targetCar.id in failedBuy.unlockedCarIds)
+
+        val cannotSelectLocked = RacingStateActions.selectCar(poorState, targetCar.id)
+        assertEquals("taju_redline", cannotSelectLocked.selectedCarId)
+
+        val richState = GameUiState(coins = targetCar.unlockCost + 250)
+        val bought = RacingStateActions.purchaseCar(richState, targetCar.id)
+        assertEquals(250, bought.coins)
+        assertTrue(targetCar.id in bought.unlockedCarIds)
+        assertEquals(targetCar.id, bought.selectedCarId)
+
+        val duplicateBuy = RacingStateActions.purchaseCar(bought, targetCar.id)
+        assertEquals(250, duplicateBuy.coins)
+        assertEquals(targetCar.id, duplicateBuy.selectedCarId)
+    }
+
+    @Test
+    fun storageRepositoryPersistsCoinsUnlocksSelectionsAndSettings() {
+        val prefs = InMemorySharedPreferences()
+        val repo = GameStorageRepository(prefs)
+
+        repo.saveBestScore(4200)
+        repo.saveCoins(1850)
+        repo.saveUnlockedCars(setOf("taju_redline", "taju_stealth", "taju_ranger_suv", "taju_apex"))
+        repo.saveSelectedCar("taju_apex")
+        repo.saveUnlockedMaps(setOf("city_highway", "desert_highway", "night_highway"))
+        repo.saveSelectedMap("night_highway")
+        repo.saveSettings(
+            GameSettings(
+                soundEnabled = false,
+                musicEnabled = false,
+                vibrationEnabled = true,
+                controlScheme = ControlScheme.TILT_STEER,
+                graphicsQuality = GraphicsQuality.BALANCED
+            )
+        )
+
+        val reloadedRepo = GameStorageRepository(prefs)
+        val loaded = reloadedRepo.loadState()
+        assertEquals(4200, loaded.bestScore)
+        assertEquals(1850, loaded.coins)
+        assertEquals("taju_apex", loaded.selectedCarId)
+        assertTrue("taju_apex" in loaded.unlockedCarIds)
+        assertEquals("night_highway", loaded.selectedMapId)
+        assertTrue("night_highway" in loaded.unlockedMapIds)
+        assertFalse(loaded.settings.soundEnabled)
+        assertFalse(loaded.settings.musicEnabled)
+        assertEquals(ControlScheme.TILT_STEER, loaded.settings.controlScheme)
+        assertEquals(GraphicsQuality.BALANCED, loaded.settings.graphicsQuality)
+
+        reloadedRepo.resetProgress()
+        val resetState = reloadedRepo.loadState()
+        assertEquals(0, resetState.bestScore)
+        assertEquals(0, resetState.coins)
+        assertEquals("taju_redline", resetState.selectedCarId)
+        assertEquals("city_highway", resetState.selectedMapId)
+        assertEquals(setOf("city_highway"), resetState.unlockedMapIds)
+    }
+
+    @Test
+    fun vehiclePerformanceStatsAffectSpeedAccelerationBrakingHandlingAndNitro() {
+        val lowStatCar = RaceCar(
+            id = "test_low",
+            name = "Low Spec",
+            category = "SUV",
+            bodyStyle = CarBodyStyle.PERFORMANCE_SUV,
+            topSpeedStat = 0.25f,
+            accelerationStat = 0.25f,
+            brakingStat = 0.25f,
+            handlingStat = 0.25f,
+            nitroStat = 0.25f,
+            unlockCost = 0,
+            defaultUnlocked = true,
+            primaryColor = Color.Gray,
+            secondaryColor = Color.Black,
+            stripeColor = Color.White
+        )
+        val highStatCar = lowStatCar.copy(
+            id = "test_high",
+            name = "High Spec",
+            topSpeedStat = 0.98f,
+            accelerationStat = 0.98f,
+            brakingStat = 0.98f,
+            handlingStat = 0.98f,
+            nitroStat = 0.98f
+        )
+
+        // Acceleration & Top Speed comparison
+        val lowEngine = RacingEngine(Random(17))
+        val highEngine = RacingEngine(Random(17))
+        lowEngine.step(0.04f, SteerInput.LEFT, lowStatCar, accelerate = true)
+        highEngine.step(0.04f, SteerInput.LEFT, highStatCar, accelerate = true)
+        assertTrue("Higher accelerationStat should accelerate faster", highEngine.state.speedFloatKmh > lowEngine.state.speedFloatKmh)
+        assertTrue("Higher handlingStat should steer faster", highEngine.state.playerXNorm < lowEngine.state.playerXNorm)
+
+        repeat(150) {
+            lowEngine.step(0.04f, safeSteerAwayFromTraffic(lowEngine), lowStatCar, accelerate = true)
+            highEngine.step(0.04f, safeSteerAwayFromTraffic(highEngine), highStatCar, accelerate = true)
+        }
+        assertTrue("Higher topSpeedStat should reach higher top speed", highEngine.state.speedFloatKmh > lowEngine.state.speedFloatKmh)
+
+        // Braking & Nitro drain comparison from matching speed
+        val lowBrake = RacingEngine(Random(33))
+        val highBrake = RacingEngine(Random(33))
+        repeat(40) {
+            lowBrake.step(0.04f, SteerInput.NONE, lowStatCar, accelerate = true)
+            highBrake.step(0.04f, SteerInput.NONE, lowStatCar, accelerate = true)
+        }
+        repeat(6) {
+            lowBrake.step(0.04f, SteerInput.NONE, lowStatCar, brake = true)
+            highBrake.step(0.04f, SteerInput.NONE, highStatCar, brake = true)
+        }
+        assertTrue("Higher brakingStat should slow down faster", highBrake.state.speedFloatKmh < lowBrake.state.speedFloatKmh)
+
+        val lowNitro = RacingEngine(Random(55))
+        val highNitro = RacingEngine(Random(55))
+        repeat(10) {
+            lowNitro.step(0.04f, SteerInput.NONE, lowStatCar, accelerate = true, nitro = true)
+            highNitro.step(0.04f, SteerInput.NONE, highStatCar, accelerate = true, nitro = true)
+        }
+        assertTrue("Higher nitroStat should preserve more nitro energy", highNitro.state.nitroEnergy > lowNitro.state.nitroEnergy)
+    }
+
+    private fun safeSteerAwayFromTraffic(engine: RacingEngine): SteerInput {
+        val s = engine.state
+        val danger = s.traffic.firstOrNull {
+            kotlin.math.abs(it.xNorm - s.playerXNorm) < 0.22f && it.yNorm in 0.40f..0.82f
+        } ?: return SteerInput.NONE
+        return if (s.playerXNorm <= danger.xNorm && s.playerXNorm > 0.25f) SteerInput.LEFT else SteerInput.RIGHT
+    }
+
+    @Test
+    fun raceBeginsAtLowSpeedAndAcceleratesSmoothlyWhenHeld() {
+        val config = SpeedConfig(startSpeedKmh = 50f, minSpeedKmh = 25f, baseMaxSpeedKmh = 215f)
+        val engine = RacingEngine(Random(42), config)
+
+        assertEquals(50, engine.state.speedKmh)
+
+        val firstTick = engine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE, accelerate = true)
+        assertTrue("Expected smooth incremental acceleration, not instant max jump", firstTick.speedFloatKmh > 50f && firstTick.speedFloatKmh < 65f)
+        assertTrue(firstTick.isAccelerating)
+        assertFalse(firstTick.isBraking)
+
+        repeat(120) {
+            engine.step(deltaSeconds = 0.04f, steer = safeSteerAwayFromTraffic(engine), accelerate = true)
+        }
+        assertFalse(engine.state.isGameOver)
+        assertTrue("Speed should rise significantly when holding accelerator", engine.state.speedFloatKmh > 180f)
+        assertTrue("Speed must not exceed normal max without nitro", engine.state.speedFloatKmh <= config.baseMaxSpeedKmh + 0.01f)
+    }
+
+    @Test
+    fun releasingAcceleratorCoastsDownAndBrakeReducesSpeedFasterWithoutNegativeValues() {
+        val config = SpeedConfig(startSpeedKmh = 50f, minSpeedKmh = 25f)
+        val coastEngine = RacingEngine(Random(11), config)
+        val brakeEngine = RacingEngine(Random(11), config)
+
+        repeat(60) {
+            val steer = safeSteerAwayFromTraffic(coastEngine)
+            coastEngine.step(deltaSeconds = 0.04f, steer = steer, accelerate = true)
+            brakeEngine.step(deltaSeconds = 0.04f, steer = steer, accelerate = true)
+        }
+        val peakSpeed = coastEngine.state.speedFloatKmh
+        assertTrue("Expected peakSpeed > 120f, got $peakSpeed", peakSpeed > 120f)
+
+        repeat(12) {
+            coastEngine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE, accelerate = false, brake = false)
+            brakeEngine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE, accelerate = false, brake = true)
+        }
+
+        assertTrue("Coasting should gradually reduce speed", coastEngine.state.speedFloatKmh < peakSpeed)
+        assertTrue("Braking must reduce speed faster than coasting", brakeEngine.state.speedFloatKmh < coastEngine.state.speedFloatKmh)
+        assertTrue(brakeEngine.state.isBraking)
+
+        repeat(80) {
+            brakeEngine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE, brake = true)
+        }
+        assertEquals(config.minSpeedKmh, brakeEngine.state.speedFloatKmh, 0.001f)
+        assertTrue(brakeEngine.state.speedKmh >= 0)
+    }
+
+    @Test
+    fun holdingAcceleratorAndBrakeSimultaneouslyPrioritizesBrakeWithoutContradiction() {
+        val engine = RacingEngine(Random(5))
+        repeat(40) {
+            engine.step(deltaSeconds = 0.04f, steer = safeSteerAwayFromTraffic(engine), accelerate = true)
+        }
+        val speedBefore = engine.state.speedFloatKmh
+
+        val afterBoth = engine.step(
+            deltaSeconds = 0.04f,
+            steer = SteerInput.NONE,
+            accelerate = true,
+            brake = true,
+            nitro = true
+        )
+
+        assertTrue("Brake must reduce speed even if accelerator/nitro are held", afterBoth.speedFloatKmh < speedBefore)
+        assertTrue(afterBoth.isBraking)
+        assertFalse(afterBoth.isAccelerating)
+        assertFalse(afterBoth.isNitroActive)
+    }
+
+    @Test
+    fun nitroIncreasesSpeedBeyondNormalMaxWithinSafeCapAndDrainsMeter() {
+        val config = SpeedConfig(baseMaxSpeedKmh = 215f, nitroBonusKmh = 40f, maxSafeSpeedKmh = 260f)
+        val engine = RacingEngine(Random(8), config)
+
+        repeat(120) {
+            engine.step(deltaSeconds = 0.04f, steer = safeSteerAwayFromTraffic(engine), accelerate = true)
+        }
+        assertFalse(engine.state.isGameOver)
+        val initialNitro = engine.state.nitroEnergy
+        assertTrue(initialNitro > 0.8f)
+
+        repeat(25) {
+            engine.step(deltaSeconds = 0.04f, steer = safeSteerAwayFromTraffic(engine), accelerate = true, nitro = true)
+        }
+        assertFalse(engine.state.isGameOver)
+        assertTrue("Nitro should push speed above baseMaxSpeedKmh, got ${engine.state.speedFloatKmh}", engine.state.speedFloatKmh > config.baseMaxSpeedKmh)
+        assertTrue("Nitro must respect maxSafeSpeedKmh", engine.state.speedFloatKmh <= config.maxSafeSpeedKmh + 0.01f)
+        assertTrue("Nitro meter should drain while boosting", engine.state.nitroEnergy < initialNitro)
     }
 
     @Test
@@ -35,7 +339,10 @@ class ExampleUnitTest {
         val engine = RacingEngine(Random(42))
         val initial = engine.state
 
-        val next = engine.step(deltaSeconds = 0.03f, steer = SteerInput.NONE)
+        repeat(5) {
+            engine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE, accelerate = true)
+        }
+        val next = engine.state
         assertTrue(next.roadOffsetNorm > initial.roadOffsetNorm)
         assertTrue(next.distanceMeters > 0f)
         assertTrue(next.score > 0)
@@ -47,13 +354,13 @@ class ExampleUnitTest {
     fun engineInterpolatesSmoothSteerTiltAndClampsBounds() {
         val engine = RacingEngine(Random(7))
         repeat(40) {
-            engine.step(deltaSeconds = 0.03f, steer = SteerInput.LEFT)
+            engine.step(deltaSeconds = 0.03f, steer = SteerInput.LEFT, accelerate = true)
         }
         assertEquals(RacingEngine.MIN_PLAYER_X, engine.state.playerXNorm, 0.001f)
         assertTrue("Expected negative smoothSteer tilt on left turn", engine.state.smoothSteer < -0.5f)
 
         repeat(80) {
-            engine.step(deltaSeconds = 0.03f, steer = SteerInput.RIGHT)
+            engine.step(deltaSeconds = 0.03f, steer = SteerInput.RIGHT, accelerate = true)
         }
         assertEquals(RacingEngine.MAX_PLAYER_X, engine.state.playerXNorm, 0.001f)
         assertTrue("Expected positive smoothSteer tilt on right turn", engine.state.smoothSteer > 0.5f)
@@ -64,7 +371,7 @@ class ExampleUnitTest {
         val engine = RacingEngine(Random(123))
         var collided = false
         for (i in 0 until 400) {
-            val state = engine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE)
+            val state = engine.step(deltaSeconds = 0.04f, steer = SteerInput.NONE, accelerate = true)
             if (state.isGameOver) {
                 collided = true
                 break
@@ -75,6 +382,7 @@ class ExampleUnitTest {
         engine.reset()
         assertFalse(engine.state.isGameOver)
         assertEquals(0, engine.state.score)
+        assertEquals(50, engine.state.speedKmh)
         assertEquals(0f, engine.state.distanceMeters, 0.001f)
         assertEquals(0f, engine.state.smoothSteer, 0.001f)
         assertTrue(engine.state.traffic.isEmpty())
@@ -101,7 +409,7 @@ class ExampleUnitTest {
                 targetCoin != null && targetCoin.xNorm > current.playerXNorm + 0.04f -> SteerInput.RIGHT
                 else -> SteerInput.NONE
             }
-            val next = engine.step(deltaSeconds = 0.03f, steer = steer)
+            val next = engine.step(deltaSeconds = 0.03f, steer = steer, accelerate = true)
             if (next.coinsCollected > 0) {
                 sawCoinCollected = true
                 val expectedScore = (next.distanceMeters * 2.5f).toInt() + next.coinsCollected * 50
@@ -110,5 +418,59 @@ class ExampleUnitTest {
             }
         }
         assertTrue("Expected at least one coin to be collected", sawCoinCollected)
+    }
+
+    @Test
+    fun cameraModesCycleInExpectedOrder() {
+        val modes = CameraMode.entries
+        assertEquals(listOf(CameraMode.CHASE, CameraMode.HOOD, CameraMode.COCKPIT), modes)
+    }
+
+    private class InMemorySharedPreferences : SharedPreferences {
+        private val data = mutableMapOf<String, Any?>()
+
+        override fun getAll(): MutableMap<String, *> = data.toMutableMap()
+        override fun getString(key: String?, defValue: String?): String? = data[key] as? String ?: defValue
+        override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? {
+            @Suppress("UNCHECKED_CAST")
+            val stored = data[key] as? Set<String> ?: return defValues
+            return HashSet(stored)
+        }
+        override fun getInt(key: String?, defValue: Int): Int = data[key] as? Int ?: defValue
+        override fun getLong(key: String?, defValue: Long): Long = data[key] as? Long ?: defValue
+        override fun getFloat(key: String?, defValue: Float): Float = data[key] as? Float ?: defValue
+        override fun getBoolean(key: String?, defValue: Boolean): Boolean = data[key] as? Boolean ?: defValue
+        override fun contains(key: String?): Boolean = data.containsKey(key)
+
+        override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+            private val pending = mutableMapOf<String, Any?>()
+            private var clearAll = false
+
+            override fun putString(key: String?, value: String?) = apply { if (key != null) pending[key] = value }
+            override fun putStringSet(key: String?, values: MutableSet<String>?) = apply {
+                if (key != null) pending[key] = values?.let { HashSet(it) }
+            }
+            override fun putInt(key: String?, value: Int) = apply { if (key != null) pending[key] = value }
+            override fun putLong(key: String?, value: Long) = apply { if (key != null) pending[key] = value }
+            override fun putFloat(key: String?, value: Float) = apply { if (key != null) pending[key] = value }
+            override fun putBoolean(key: String?, value: Boolean) = apply { if (key != null) pending[key] = value }
+            override fun remove(key: String?) = apply { if (key != null) pending[key] = null }
+            override fun clear() = apply { clearAll = true }
+
+            override fun commit(): Boolean {
+                apply()
+                return true
+            }
+
+            override fun apply() {
+                if (clearAll) data.clear()
+                pending.forEach { (k, v) ->
+                    if (v == null) data.remove(k) else data[k] = v
+                }
+            }
+        }
+
+        override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
     }
 }
