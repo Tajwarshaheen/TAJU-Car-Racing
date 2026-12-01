@@ -120,7 +120,10 @@ fun GameCanvasScreen(
 
     // 60 FPS Racing Loop — reads currentSteer via rememberUpdatedState so steering is always live
     LaunchedEffect(isPaused, sessionState.isGameOver) {
-        if (isPaused || sessionState.isGameOver) return@LaunchedEffect
+        if (isPaused || sessionState.isGameOver) {
+            touchSteer = SteerInput.NONE
+            return@LaunchedEffect
+        }
 
         var lastFrameNanos = 0L
         while (!isPaused && !engine.state.isGameOver) {
