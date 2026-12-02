@@ -14,15 +14,22 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.model.CarBodyStyle
 import com.example.model.GameMap
+import com.example.model.NeonColor
 import com.example.model.RaceCar
+import com.example.model.RimStyle
 import com.example.model.SceneryTheme
 import com.example.model.SpoilerStyle
+import com.example.model.TimeOfDay
+import com.example.model.WeatherType
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRedBright
 import com.example.ui.theme.TelemetryCyan
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun CarPreviewCanvas(
@@ -75,6 +82,24 @@ fun CarPreviewCanvas(
                 start = Offset(0f, gy),
                 end = Offset(w, gy),
                 strokeWidth = 1f
+            )
+        }
+
+        // Neon underglow aura
+        val neonColor = car.neonColor.color
+        if (neonColor != null) {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        neonColor.copy(alpha = 0.68f),
+                        neonColor.copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.50f, h * 0.79f),
+                    radius = w * 0.44f
+                ),
+                topLeft = Offset(w * 0.08f, h * 0.69f),
+                size = Size(w * 0.84f, h * 0.20f)
             )
         }
 
@@ -206,7 +231,7 @@ private fun DrawScope.drawStyledSideCar(
     cabinPath.close()
     drawPath(cabinPath, color = car.primaryColor)
 
-    // Tinted glass greenhouse
+    // Tinted glass greenhouse respecting WindowTint
     windowPath.reset()
     when (car.bodyStyle) {
         CarBodyStyle.PERFORMANCE_SUV -> {
@@ -227,10 +252,14 @@ private fun DrawScope.drawStyledSideCar(
         }
     }
     windowPath.close()
+    val tintAlpha = car.windowTint.darknessAlpha
     drawPath(
         path = windowPath,
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF334155), Color(0xFF090D16))
+            colors = listOf(
+                Color(0xFF475569).copy(alpha = (1.35f - tintAlpha).coerceIn(0.18f, 0.85f)),
+                Color(0xFF04070D).copy(alpha = tintAlpha)
+            )
         )
     )
 
@@ -347,14 +376,15 @@ private fun DrawScope.drawStyledSideCar(
     val rearWheelCenter = Offset(left + carW * 0.22f, groundY - wheelRadius)
     val frontWheelCenter = Offset(left + carW * 0.77f, groundY - wheelRadius)
 
-    drawStudioWheel(rearWheelCenter, wheelRadius, car.stripeColor)
-    drawStudioWheel(frontWheelCenter, wheelRadius, car.stripeColor)
+    drawStudioWheel(rearWheelCenter, wheelRadius, car.stripeColor, car.rimStyle)
+    drawStudioWheel(frontWheelCenter, wheelRadius, car.stripeColor, car.rimStyle)
 }
 
 private fun DrawScope.drawStudioWheel(
     center: Offset,
     radius: Float,
-    caliperColor: Color
+    caliperColor: Color,
+    rimStyle: RimStyle
 ) {
     drawCircle(color = Color(0xFF07090C), radius = radius, center = center)
     drawCircle(
@@ -363,17 +393,51 @@ private fun DrawScope.drawStudioWheel(
         center = center,
         style = Stroke(width = 2f)
     )
-    drawCircle(color = Color(0xFF1E293B), radius = radius * 0.64f, center = center)
-    drawCircle(color = caliperColor.copy(alpha = 0.85f), radius = radius * 0.28f, center = Offset(center.x + radius * 0.18f, center.y))
-    drawCircle(color = Color(0xFF94A3B8), radius = radius * 0.18f, center = center)
+    val rimColor = when (rimStyle) {
+        RimStyle.STOCK -> Color(0xFF64748B)
+        RimStyle.SPORT_FIVE -> Color(0xFFCBD5E1)
+        RimStyle.TRACK_MULTI -> Color(0xFFF59E0B)
+        RimStyle.DEEP_DISH -> Color(0xFFE2E8F0)
+        RimStyle.AERO_BLADE -> TelemetryCyan
+    }
+    drawCircle(color = Color(0xFF141821), radius = radius * 0.65f, center = center)
+    drawCircle(color = caliperColor.copy(alpha = 0.8f), radius = radius * 0.26f, center = Offset(center.x + radius * 0.18f, center.y))
+
+    val spokeCount = when (rimStyle) {
+        RimStyle.STOCK -> 4
+        RimStyle.SPORT_FIVE -> 5
+        RimStyle.TRACK_MULTI -> 8
+        RimStyle.DEEP_DISH -> 6
+        RimStyle.AERO_BLADE -> 3
+    }
+    val innerR = radius * 0.16f
+    val outerR = radius * 0.62f
+    for (i in 0 until spokeCount) {
+        val angle = (2.0 * PI * i / spokeCount)
+        val dx = cos(angle).toFloat()
+        val dy = sin(angle).toFloat()
+        drawLine(
+            color = rimColor,
+            start = Offset(center.x + dx * innerR, center.y + dy * innerR),
+            end = Offset(center.x + dx * outerR, center.y + dy * outerR),
+            strokeWidth = if (rimStyle == RimStyle.AERO_BLADE) 3.4f else 2.2f
+        )
+    }
+    if (rimStyle == RimStyle.DEEP_DISH) {
+        drawCircle(color = rimColor, radius = radius * 0.62f, center = center, style = Stroke(width = 3f))
+    }
+    drawCircle(color = Color(0xFF94A3B8), radius = radius * 0.16f, center = center)
 }
 
 @Composable
 fun MapPreviewCanvas(
     map: GameMap,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    weather: WeatherType = WeatherType.SUNNY,
+    timeOfDay: TimeOfDay = if (map.isNight) TimeOfDay.NIGHT else TimeOfDay.DAY
 ) {
     val path = remember { Path() }
+    val showNight = map.isNight || timeOfDay == TimeOfDay.NIGHT
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -383,9 +447,12 @@ fun MapPreviewCanvas(
         val horizonY = h * 0.44f
 
         // 1. Sky
+        val skyTop = if (showNight && !map.isNight) Color(0xFF02040A) else map.skyTop
+        val skyMid = if (showNight && !map.isNight) Color(0xFF0F172A) else map.skyMid
+        val skyHor = if (showNight && !map.isNight) Color(0xFF1E1B4B) else map.skyHorizon
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(map.skyTop, map.skyMid, map.skyHorizon),
+                colors = listOf(skyTop, skyMid, skyHor),
                 startY = 0f,
                 endY = horizonY
             ),
@@ -393,7 +460,7 @@ fun MapPreviewCanvas(
             size = Size(w, horizonY + 2f)
         )
 
-        if (map.isNight) {
+        if (showNight) {
             val stars = floatArrayOf(0.12f, 0.16f, 0.27f, 0.09f, 0.42f, 0.20f, 0.65f, 0.12f, 0.84f, 0.18f)
             for (i in stars.indices step 2) {
                 drawCircle(
@@ -516,18 +583,18 @@ fun MapPreviewCanvas(
             )
         }
 
-        // 4. Curved Road Preview
+        // 4. Curved 4-Lane Two-Way Road Preview
         val curveShift = w * 0.09f * map.roadCurvatureStrength
         val topCenter = w * 0.5f + curveShift
         val botCenter = w * 0.5f
-        val topRoadW = w * 0.11f
-        val botRoadW = w * 0.62f
+        val topRoadW = w * 0.14f
+        val botRoadW = w * 0.72f
 
         path.reset()
-        path.moveTo(topCenter - topRoadW * 0.58f, horizonY)
-        path.lineTo(topCenter + topRoadW * 0.58f, horizonY)
-        path.lineTo(botCenter + botRoadW * 0.56f, h)
-        path.lineTo(botCenter - botRoadW * 0.56f, h)
+        path.moveTo(topCenter - topRoadW * 0.56f, horizonY)
+        path.lineTo(topCenter + topRoadW * 0.56f, horizonY)
+        path.lineTo(botCenter + botRoadW * 0.55f, h)
+        path.lineTo(botCenter - botRoadW * 0.55f, h)
         path.close()
         drawPath(path, color = map.shoulderColor)
 
@@ -546,24 +613,52 @@ fun MapPreviewCanvas(
             )
         )
 
-        // Edge lines & center dash
+        // Outer edge lines
         drawLine(
             color = map.edgeLineColor,
-            start = Offset(topCenter - topRoadW * 0.46f, horizonY),
-            end = Offset(botCenter - botRoadW * 0.46f, h),
+            start = Offset(topCenter - topRoadW * 0.47f, horizonY),
+            end = Offset(botCenter - botRoadW * 0.47f, h),
             strokeWidth = 2.5f
         )
         drawLine(
             color = map.edgeLineColor,
-            start = Offset(topCenter + topRoadW * 0.46f, horizonY),
-            end = Offset(botCenter + botRoadW * 0.46f, h),
+            start = Offset(topCenter + topRoadW * 0.47f, horizonY),
+            end = Offset(botCenter + botRoadW * 0.47f, h),
             strokeWidth = 2.5f
         )
+
+        // Lane dashes for oncoming (left) and player-direction (right) pairs
+        val dashColor = if (map.isNight) TelemetryCyan.copy(alpha = 0.85f) else PureWhite.copy(alpha = 0.80f)
+        for (laneOffset in floatArrayOf(-0.25f, 0.25f)) {
+            for (seg in 0 until 4) {
+                val t0 = seg * 0.25f + 0.04f
+                val t1 = t0 + 0.14f
+                val x0 = topCenter + topRoadW * laneOffset + ((botCenter + botRoadW * laneOffset) - (topCenter + topRoadW * laneOffset)) * t0
+                val y0 = horizonY + (h - horizonY) * t0
+                val x1 = topCenter + topRoadW * laneOffset + ((botCenter + botRoadW * laneOffset) - (topCenter + topRoadW * laneOffset)) * t1
+                val y1 = horizonY + (h - horizonY) * t1
+                drawLine(
+                    color = dashColor,
+                    start = Offset(x0, y0),
+                    end = Offset(x1, y1),
+                    strokeWidth = 1.8f
+                )
+            }
+        }
+
+        // Double center divider separating two-way traffic
+        val centerDividerColor = if (map.isNight) Color(0xFFF59E0B) else Color(0xFFFACC15)
         drawLine(
-            color = if (map.isNight) TelemetryCyan else PureWhite.copy(alpha = 0.85f),
-            start = Offset(topCenter, horizonY + 8f),
-            end = Offset(botCenter, h - 8f),
-            strokeWidth = 2.5f
+            color = centerDividerColor,
+            start = Offset(topCenter - topRoadW * 0.02f, horizonY),
+            end = Offset(botCenter - botRoadW * 0.015f, h),
+            strokeWidth = 2f
+        )
+        drawLine(
+            color = centerDividerColor,
+            start = Offset(topCenter + topRoadW * 0.02f, horizonY),
+            end = Offset(botCenter + botRoadW * 0.015f, h),
+            strokeWidth = 2f
         )
 
         // Foreground roadside prop accent
@@ -593,6 +688,45 @@ fun MapPreviewCanvas(
                     center = Offset(w * 0.19f, h * 0.50f)
                 )
             }
+        }
+
+        // Weather preview overlay
+        when (weather) {
+            WeatherType.RAIN -> {
+                drawRect(color = Color(0xFF0F172A).copy(alpha = 0.24f), size = Size(w, h))
+                for (r in 0..14) {
+                    val rx = w * ((r * 0.073f + 0.04f) % 1f)
+                    val ry = h * ((r * 0.19f + 0.08f) % 0.85f)
+                    drawLine(
+                        color = Color(0xFFBAE6FD).copy(alpha = 0.55f),
+                        start = Offset(rx, ry),
+                        end = Offset(rx - 6f, ry + 14f),
+                        strokeWidth = 1.6f
+                    )
+                }
+            }
+            WeatherType.FOG -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFCBD5E1).copy(alpha = 0.20f), Color(0xFFE2E8F0).copy(alpha = 0.42f), Color.Transparent),
+                        startY = horizonY * 0.4f,
+                        endY = h * 0.85f
+                    ),
+                    size = Size(w, h)
+                )
+            }
+            WeatherType.SNOW -> {
+                for (s in 0..14) {
+                    val sx = w * ((s * 0.089f + 0.05f) % 1f)
+                    val sy = h * ((s * 0.17f + 0.06f) % 0.88f)
+                    drawCircle(
+                        color = PureWhite.copy(alpha = 0.78f),
+                        radius = 2.2f,
+                        center = Offset(sx, sy)
+                    )
+                }
+            }
+            WeatherType.SUNNY -> Unit
         }
 
         // Bottom gradient fade into card surface

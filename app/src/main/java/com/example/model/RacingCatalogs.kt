@@ -468,6 +468,33 @@ object CarCatalog {
     val categories: List<String> = listOf("All", "Sports", "Muscle", "SUV", "Supercar", "Racing", "Premium")
 
     fun getById(id: String): RaceCar = cars.firstOrNull { it.id == id } ?: cars.first()
+
+    fun applyCustomization(car: RaceCar, customization: CarCustomization?): RaceCar {
+        if (customization == null) return car
+        val paint = CustomizationCatalog.getPaint(customization.paintId)
+        val hasCustomPaint = customization.paintId != "stock" && paint.id != "stock"
+        val allowedSpoilers = CustomizationCatalog.allowedSpoilersFor(car)
+        val resolvedSpoiler = customization.spoilerOverride?.takeIf { it in allowedSpoilers } ?: car.spoilerStyle
+        return car.copy(
+            topSpeedStat = (car.topSpeedStat + customization.engineLevel * 0.025f).coerceIn(0f, 1f),
+            accelerationStat = (car.accelerationStat + customization.engineLevel * 0.030f).coerceIn(0f, 1f),
+            brakingStat = (car.brakingStat + customization.brakeLevel * 0.032f).coerceIn(0f, 1f),
+            handlingStat = (car.handlingStat + customization.handlingLevel * 0.032f).coerceIn(0f, 1f),
+            nitroStat = (car.nitroStat + customization.nitroLevel * 0.032f).coerceIn(0f, 1f),
+            primaryColor = if (hasCustomPaint) paint.primary else car.primaryColor,
+            secondaryColor = if (hasCustomPaint) paint.secondary else car.secondaryColor,
+            stripeColor = if (hasCustomPaint) paint.stripe else car.stripeColor,
+            spoilerStyle = resolvedSpoiler,
+            rimStyle = customization.rimStyle,
+            neonColor = customization.neonColor,
+            windowTint = customization.windowTint
+        )
+    }
+
+    fun getCustomizedCar(state: GameUiState, carId: String = state.selectedCarId): RaceCar {
+        val base = getById(carId)
+        return applyCustomization(base, state.carCustomizations[carId])
+    }
 }
 
 object RacingStateActions {
@@ -485,44 +512,174 @@ object RacingStateActions {
         }
         val car = CarCatalog.cars.firstOrNull { it.id == carId } ?: return state
         if (car.unlockCost <= 0) {
-            return state.copy(
+            val next = state.copy(
                 unlockedCarIds = state.unlockedCarIds + carId,
                 selectedCarId = carId
             )
+            return MissionsEngine.evaluateCollectionAchievements(next)
         }
         if (state.coins < car.unlockCost) return state
-        return state.copy(
+        val next = state.copy(
             coins = (state.coins - car.unlockCost).coerceAtLeast(0),
             unlockedCarIds = state.unlockedCarIds + carId,
             selectedCarId = carId
         )
+        return MissionsEngine.evaluateCollectionAchievements(next)
     }
 
     fun selectMap(state: GameUiState, mapId: String): GameUiState {
-        return if (mapId in state.unlockedMapIds) {
-            state.copy(selectedMapId = mapId)
-        } else {
-            state
-        }
+        if (mapId !in state.unlockedMapIds) return state
+        val map = MapCatalog.getById(mapId)
+        val safeWeather = WeatherCatalog.resolveCompatibleWeather(map, state.selectedWeather)
+        val safeTime = WeatherCatalog.resolveCompatibleTime(map, state.selectedTimeOfDay)
+        return state.copy(
+            selectedMapId = mapId,
+            selectedWeather = safeWeather,
+            selectedTimeOfDay = safeTime
+        )
     }
 
     fun purchaseMap(state: GameUiState, mapId: String): GameUiState {
         if (mapId in state.unlockedMapIds) {
-            return state.copy(selectedMapId = mapId)
+            return selectMap(state, mapId)
         }
         val map = MapCatalog.maps.firstOrNull { it.id == mapId } ?: return state
-        if (map.unlockCost <= 0) {
-            return state.copy(
-                unlockedMapIds = state.unlockedMapIds + mapId,
-                selectedMapId = mapId
+        val next = if (map.unlockCost <= 0) {
+            selectMap(state.copy(unlockedMapIds = state.unlockedMapIds + mapId), mapId)
+        } else {
+            if (state.coins < map.unlockCost) return state
+            selectMap(
+                state.copy(
+                    coins = (state.coins - map.unlockCost).coerceAtLeast(0),
+                    unlockedMapIds = state.unlockedMapIds + mapId
+                ),
+                mapId
             )
         }
-        if (state.coins < map.unlockCost) return state
+        return MissionsEngine.evaluateCollectionAchievements(next)
+    }
+
+    fun purchaseOrSelectPaint(state: GameUiState, carId: String, paintId: String): GameUiState {
+        if (carId !in state.unlockedCarIds) return state
+        val paint = CustomizationCatalog.getPaint(paintId)
+        val current = state.carCustomizations[carId] ?: CarCustomization()
+        val key = CustomizationCatalog.optionKey(carId, "paint", paint.id)
+        val alreadyOwned = paint.cost == 0 || key in state.purchasedCustomizationKeys
+        if (alreadyOwned) {
+            if (current.paintId == paint.id) return state
+            return state.copy(
+                carCustomizations = state.carCustomizations + (carId to current.copy(paintId = paint.id))
+            )
+        }
+        if (state.coins < paint.cost) return state
         return state.copy(
-            coins = (state.coins - map.unlockCost).coerceAtLeast(0),
-            unlockedMapIds = state.unlockedMapIds + mapId,
-            selectedMapId = mapId
+            coins = (state.coins - paint.cost).coerceAtLeast(0),
+            purchasedCustomizationKeys = state.purchasedCustomizationKeys + key,
+            carCustomizations = state.carCustomizations + (carId to current.copy(paintId = paint.id))
         )
+    }
+
+    fun purchaseOrSelectRim(state: GameUiState, carId: String, rim: RimStyle): GameUiState {
+        if (carId !in state.unlockedCarIds) return state
+        val current = state.carCustomizations[carId] ?: CarCustomization()
+        val key = CustomizationCatalog.optionKey(carId, "rim", rim.name)
+        val alreadyOwned = rim.cost == 0 || key in state.purchasedCustomizationKeys
+        if (alreadyOwned) {
+            if (current.rimStyle == rim) return state
+            return state.copy(
+                carCustomizations = state.carCustomizations + (carId to current.copy(rimStyle = rim))
+            )
+        }
+        if (state.coins < rim.cost) return state
+        return state.copy(
+            coins = (state.coins - rim.cost).coerceAtLeast(0),
+            purchasedCustomizationKeys = state.purchasedCustomizationKeys + key,
+            carCustomizations = state.carCustomizations + (carId to current.copy(rimStyle = rim))
+        )
+    }
+
+    fun purchaseOrSelectSpoiler(state: GameUiState, carId: String, spoiler: SpoilerStyle): GameUiState {
+        if (carId !in state.unlockedCarIds) return state
+        val baseCar = CarCatalog.getById(carId)
+        if (spoiler !in CustomizationCatalog.allowedSpoilersFor(baseCar)) return state
+        val current = state.carCustomizations[carId] ?: CarCustomization()
+        val key = CustomizationCatalog.optionKey(carId, "spoiler", spoiler.name)
+        val alreadyOwned = spoiler == baseCar.spoilerStyle || key in state.purchasedCustomizationKeys
+        if (alreadyOwned) {
+            if (current.spoilerOverride == spoiler) return state
+            return state.copy(
+                carCustomizations = state.carCustomizations + (carId to current.copy(spoilerOverride = spoiler))
+            )
+        }
+        if (state.coins < spoiler.cost) return state
+        return state.copy(
+            coins = (state.coins - spoiler.cost).coerceAtLeast(0),
+            purchasedCustomizationKeys = state.purchasedCustomizationKeys + key,
+            carCustomizations = state.carCustomizations + (carId to current.copy(spoilerOverride = spoiler))
+        )
+    }
+
+    fun purchaseOrSelectNeon(state: GameUiState, carId: String, neon: NeonColor): GameUiState {
+        if (carId !in state.unlockedCarIds) return state
+        val current = state.carCustomizations[carId] ?: CarCustomization()
+        val key = CustomizationCatalog.optionKey(carId, "neon", neon.name)
+        val alreadyOwned = neon.cost == 0 || key in state.purchasedCustomizationKeys
+        if (alreadyOwned) {
+            if (current.neonColor == neon) return state
+            return state.copy(
+                carCustomizations = state.carCustomizations + (carId to current.copy(neonColor = neon))
+            )
+        }
+        if (state.coins < neon.cost) return state
+        return state.copy(
+            coins = (state.coins - neon.cost).coerceAtLeast(0),
+            purchasedCustomizationKeys = state.purchasedCustomizationKeys + key,
+            carCustomizations = state.carCustomizations + (carId to current.copy(neonColor = neon))
+        )
+    }
+
+    fun purchaseOrSelectWindowTint(state: GameUiState, carId: String, tint: WindowTint): GameUiState {
+        if (carId !in state.unlockedCarIds) return state
+        val current = state.carCustomizations[carId] ?: CarCustomization()
+        val key = CustomizationCatalog.optionKey(carId, "tint", tint.name)
+        val alreadyOwned = tint.cost == 0 || key in state.purchasedCustomizationKeys
+        if (alreadyOwned) {
+            if (current.windowTint == tint) return state
+            return state.copy(
+                carCustomizations = state.carCustomizations + (carId to current.copy(windowTint = tint))
+            )
+        }
+        if (state.coins < tint.cost) return state
+        return state.copy(
+            coins = (state.coins - tint.cost).coerceAtLeast(0),
+            purchasedCustomizationKeys = state.purchasedCustomizationKeys + key,
+            carCustomizations = state.carCustomizations + (carId to current.copy(windowTint = tint))
+        )
+    }
+
+    fun purchaseCarUpgrade(state: GameUiState, carId: String, upgradeType: UpgradeType): GameUiState {
+        if (carId !in state.unlockedCarIds) return state
+        val current = state.carCustomizations[carId] ?: CarCustomization()
+        val level = when (upgradeType) {
+            UpgradeType.ENGINE -> current.engineLevel
+            UpgradeType.BRAKES -> current.brakeLevel
+            UpgradeType.HANDLING -> current.handlingLevel
+            UpgradeType.NITRO -> current.nitroLevel
+        }
+        if (level >= CustomizationCatalog.MAX_UPGRADE_LEVEL) return state
+        val cost = CustomizationCatalog.upgradeCost(upgradeType, level)
+        if (state.coins < cost) return state
+        val updatedCustom = when (upgradeType) {
+            UpgradeType.ENGINE -> current.copy(engineLevel = level + 1)
+            UpgradeType.BRAKES -> current.copy(brakeLevel = level + 1)
+            UpgradeType.HANDLING -> current.copy(handlingLevel = level + 1)
+            UpgradeType.NITRO -> current.copy(nitroLevel = level + 1)
+        }
+        val next = state.copy(
+            coins = (state.coins - cost).coerceAtLeast(0),
+            carCustomizations = state.carCustomizations + (carId to updatedCustom)
+        )
+        return MissionsEngine.evaluateCollectionAchievements(next)
     }
 
     fun applyRaceResult(
@@ -530,18 +687,68 @@ object RacingStateActions {
         score: Int,
         coinsEarned: Int,
         distanceMeters: Int,
-        mapId: String
+        mapId: String,
+        mode: GameMode = state.selectedMode,
+        outcome: RaceOutcome = RaceOutcome.CRASHED,
+        overtakes: Int = 0,
+        nearMisses: Int = 0,
+        maxSpeedKmh: Int = 0,
+        targetMeters: Int = 0,
+        modeBonusCoins: Int = 0,
+        nitroSeconds: Int = 0,
+        careerStageCompleted: Int? = null,
+        todayEpochDay: Long = MissionsEngine.currentEpochDay()
     ): GameUiState {
-        val safeCoins = coinsEarned.coerceAtLeast(0)
+        val totalRunCoins = (coinsEarned.coerceAtLeast(0) + modeBonusCoins.coerceAtLeast(0)).coerceAtLeast(0)
         val isNewBest = score > state.bestScore
-        return state.copy(
+        val isNewBestDist = distanceMeters > state.bestDistanceMeters
+        val nextHighestCareer = if (careerStageCompleted != null) {
+            maxOf(state.highestCareerStageCompleted, careerStageCompleted)
+        } else {
+            state.highestCareerStageCompleted
+        }
+        val nextSelectedStage = if (careerStageCompleted != null) {
+            (nextHighestCareer + 1).coerceIn(1, CareerCatalog.stages.size)
+        } else {
+            state.selectedCareerStage
+        }
+
+        val updatedBase = state.copy(
             bestScore = maxOf(state.bestScore, score),
-            coins = (state.coins + safeCoins).coerceAtLeast(0),
+            bestDistanceMeters = maxOf(state.bestDistanceMeters, distanceMeters),
+            coins = (state.coins + totalRunCoins).coerceAtLeast(0),
+            totalDistanceMeters = state.totalDistanceMeters + distanceMeters.coerceAtLeast(0),
+            totalRacesPlayed = state.totalRacesPlayed + 1,
+            totalNearMisses = state.totalNearMisses + nearMisses.coerceAtLeast(0),
+            totalOvertakes = state.totalOvertakes + overtakes.coerceAtLeast(0),
+            totalCoinsEarnedAllTime = state.totalCoinsEarnedAllTime + totalRunCoins,
+            maxSpeedReachedKmh = maxOf(state.maxSpeedReachedKmh, maxSpeedKmh),
+            highestCareerStageCompleted = nextHighestCareer,
+            selectedCareerStage = nextSelectedStage,
             lastSessionScore = score,
-            lastSessionCoins = safeCoins,
+            lastSessionCoins = totalRunCoins,
             lastSessionDistance = distanceMeters,
             lastSessionMapId = mapId,
-            isNewBestScore = isNewBest
+            lastSessionMode = mode,
+            lastSessionOutcome = outcome,
+            lastSessionOvertakes = overtakes,
+            lastSessionNearMisses = nearMisses,
+            lastSessionMaxSpeed = maxSpeedKmh,
+            lastSessionTargetMeters = targetMeters,
+            lastSessionModeBonusCoins = modeBonusCoins.coerceAtLeast(0),
+            isNewBestScore = isNewBest,
+            isNewBestDistance = isNewBestDist
+        )
+
+        return MissionsEngine.applyProgressUpdates(
+            state = updatedBase,
+            distanceMeters = distanceMeters,
+            coinsEarned = totalRunCoins,
+            nearMisses = nearMisses,
+            overtakes = overtakes,
+            nitroSeconds = nitroSeconds,
+            maxSpeedKmh = maxSpeedKmh,
+            todayEpochDay = todayEpochDay
         )
     }
 }

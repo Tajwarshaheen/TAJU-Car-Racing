@@ -2,11 +2,12 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,9 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -30,9 +28,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,15 +40,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.AudioMixPreset
+import com.example.model.ControlLayout
 import com.example.model.ControlScheme
 import com.example.model.GameUiState
 import com.example.model.GraphicsQuality
+import com.example.ui.components.AudioMixerCard
+import com.example.ui.components.MusicPlayerDialog
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.racingGridBackground
 import com.example.ui.theme.CarbonElevated
@@ -60,34 +61,52 @@ import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
 import com.example.ui.theme.SteelMist
+import com.example.ui.theme.TelemetryCyan
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
     uiState: GameUiState,
+    isMusicPreviewPlaying: Boolean,
+    onToggleMusicEngineMix: (Boolean) -> Unit,
+    onSelectAudioMixPreset: (AudioMixPreset) -> Unit,
+    onMasterVolumeChange: (Float) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleMusic: (Boolean) -> Unit,
+    onToggleEngineSound: (Boolean) -> Unit,
     onToggleVibration: (Boolean) -> Unit,
+    onSoundVolumeChange: (Float) -> Unit,
+    onMusicVolumeChange: (Float) -> Unit,
+    onEngineVolumeChange: (Float) -> Unit,
+    onToggleMusicPreview: () -> Unit,
+    onSelectBundledMusicTrack: (String) -> Unit,
+    onSelectCustomMusicFile: (uriString: String, displayName: String?) -> Unit,
+    onClearCustomMusicFile: () -> Unit,
+    onSteeringSensitivityChange: (Float) -> Unit,
     onSelectControlScheme: (ControlScheme) -> Unit,
+    onSelectControlLayout: (ControlLayout) -> Unit,
     onSelectGraphicsQuality: (GraphicsQuality) -> Unit,
     onResetProgress: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
+    var showMusicPlayerDialog by remember { mutableStateOf(false) }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .racingGridBackground()
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isLandscapeSplit = maxWidth >= 560.dp
+
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = 1040.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
             ScreenTopBar(
                 title = stringResource(R.string.settings_title),
@@ -96,136 +115,94 @@ fun SettingsScreen(
                 backTestTag = "settings_back_button"
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            SectionHeader("AUDIO & HAPTICS")
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = CarbonPanel,
-                border = BorderStroke(1.dp, CarbonStroke),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.setting_sound_fx),
-                        icon = Icons.Filled.VolumeUp,
-                        checked = uiState.settings.soundEnabled,
-                        onCheckedChange = onToggleSound,
-                        testTag = "setting_sound_switch"
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.setting_music),
-                        icon = Icons.Filled.MusicNote,
-                        checked = uiState.settings.musicEnabled,
-                        onCheckedChange = onToggleMusic,
-                        testTag = "setting_music_switch"
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.setting_vibration),
-                        icon = Icons.Filled.Vibration,
-                        checked = uiState.settings.vibrationEnabled,
-                        onCheckedChange = onToggleVibration,
-                        testTag = "setting_vibration_switch"
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            SectionHeader("DRIVING & CANVAS")
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = CarbonPanel,
-                border = BorderStroke(1.dp, CarbonStroke),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.setting_control_scheme),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = PureWhite
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ControlScheme.entries.forEach { scheme ->
-                            val selected = uiState.settings.controlScheme == scheme
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectControlScheme(scheme) },
-                                label = { Text(scheme.label) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("control_${scheme.name.lowercase()}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = RacingRed,
-                                    selectedLabelColor = PureWhite,
-                                    containerColor = CarbonElevated,
-                                    labelColor = SteelMist
-                                )
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = stringResource(R.string.setting_graphics),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = PureWhite
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        GraphicsQuality.entries.forEach { quality ->
-                            val selected = uiState.settings.graphicsQuality == quality
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onSelectGraphicsQuality(quality) },
-                                label = { Text(quality.label) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("quality_${quality.name.lowercase()}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = RacingRed,
-                                    selectedLabelColor = PureWhite,
-                                    containerColor = CarbonElevated,
-                                    labelColor = SteelMist
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            SectionHeader("LOCAL STORAGE")
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = { showResetDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("reset_progress_button"),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, RacingRed.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = RacingRedBright)
-            ) {
-                Icon(imageVector = Icons.Filled.DeleteForever, contentDescription = null)
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = stringResource(R.string.setting_reset_progress),
-                    style = MaterialTheme.typography.labelLarge
+            val audioCard: @Composable () -> Unit = {
+                AudioMixerCard(
+                    uiState = uiState,
+                    isMusicPreviewPlaying = isMusicPreviewPlaying,
+                    onToggleMusicEngineMix = onToggleMusicEngineMix,
+                    onSelectPreset = onSelectAudioMixPreset,
+                    onMasterVolumeChange = onMasterVolumeChange,
+                    onToggleMusic = onToggleMusic,
+                    onMusicVolumeChange = onMusicVolumeChange,
+                    onToggleEngineSound = onToggleEngineSound,
+                    onEngineVolumeChange = onEngineVolumeChange,
+                    onToggleSound = onToggleSound,
+                    onSoundVolumeChange = onSoundVolumeChange,
+                    onToggleVibration = onToggleVibration,
+                    onToggleMusicPreview = onToggleMusicPreview,
+                    onOpenMusicPlayer = { showMusicPlayerDialog = true }
                 )
             }
+
+            if (isLandscapeSplit) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        audioCard()
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        DrivingCanvasCard(
+                            uiState = uiState,
+                            onSteeringSensitivityChange = onSteeringSensitivityChange,
+                            onSelectControlScheme = onSelectControlScheme,
+                            onSelectControlLayout = onSelectControlLayout,
+                            onSelectGraphicsQuality = onSelectGraphicsQuality
+                        )
+                        ResetProgressSection(onResetClick = { showResetDialog = true })
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    audioCard()
+                    DrivingCanvasCard(
+                        uiState = uiState,
+                        onSteeringSensitivityChange = onSteeringSensitivityChange,
+                        onSelectControlScheme = onSelectControlScheme,
+                        onSelectControlLayout = onSelectControlLayout,
+                        onSelectGraphicsQuality = onSelectGraphicsQuality
+                    )
+                    ResetProgressSection(onResetClick = { showResetDialog = true })
+                }
+            }
         }
+    }
+
+    if (showMusicPlayerDialog) {
+        MusicPlayerDialog(
+            settings = uiState.settings,
+            isMusicPreviewPlaying = isMusicPreviewPlaying,
+            onToggleMusicPreview = onToggleMusicPreview,
+            onSelectBundledTrack = onSelectBundledMusicTrack,
+            onSelectCustomMusicFile = onSelectCustomMusicFile,
+            onClearCustomMusicFile = onClearCustomMusicFile,
+            onMusicVolumeChange = onMusicVolumeChange,
+            onDismiss = { showMusicPlayerDialog = false }
+        )
     }
 
     if (showResetDialog) {
@@ -235,7 +212,7 @@ fun SettingsScreen(
             titleContentColor = PureWhite,
             textContentColor = SteelMist,
             title = { Text("Reset Local Data?") },
-            text = { Text("This clears your stored best score, coin balance, and selected car back to defaults.") },
+            text = { Text("This clears your stored best score, coin balance, unlocked tracks/cars, customizations, missions, and career progress back to defaults.") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -256,6 +233,173 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun DrivingCanvasCard(
+    uiState: GameUiState,
+    onSteeringSensitivityChange: (Float) -> Unit,
+    onSelectControlScheme: (ControlScheme) -> Unit,
+    onSelectControlLayout: (ControlLayout) -> Unit,
+    onSelectGraphicsQuality: (GraphicsQuality) -> Unit
+) {
+    Column {
+        SectionHeader("CONTROLS & GRAPHICS")
+        Spacer(modifier = Modifier.height(6.dp))
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = CarbonPanel,
+            border = BorderStroke(1.dp, CarbonStroke),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = stringResource(R.string.setting_control_scheme),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PureWhite
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ControlScheme.entries.forEach { scheme ->
+                        val selected = uiState.settings.controlScheme == scheme
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectControlScheme(scheme) },
+                            label = { Text(scheme.label, fontSize = 11.sp) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("control_${scheme.name.lowercase()}"),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = RacingRed,
+                                selectedLabelColor = PureWhite,
+                                containerColor = CarbonElevated,
+                                labelColor = SteelMist
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Control Layout",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PureWhite
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ControlLayout.entries.forEach { layout ->
+                        val selected = uiState.settings.controlLayout == layout
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectControlLayout(layout) },
+                            label = { Text("${layout.label} (${layout.description})", fontSize = 10.sp) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("layout_${layout.name.lowercase()}"),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = TelemetryCyan,
+                                selectedLabelColor = CarbonPanel,
+                                containerColor = CarbonElevated,
+                                labelColor = SteelMist
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Steering Sensitivity",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SteelMist
+                    )
+                    Text(
+                        text = "${String.format(Locale.US, "%.2f", uiState.settings.steeringSensitivity)}x",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TelemetryCyan
+                    )
+                }
+                Slider(
+                    value = uiState.settings.steeringSensitivity,
+                    onValueChange = onSteeringSensitivityChange,
+                    valueRange = 0.6f..1.5f,
+                    modifier = Modifier.testTag("setting_sensitivity_slider"),
+                    colors = SliderDefaults.colors(
+                        thumbColor = RacingRedBright,
+                        activeTrackColor = RacingRed,
+                        inactiveTrackColor = CarbonElevated
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.setting_graphics),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PureWhite
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    GraphicsQuality.entries.forEach { quality ->
+                        val selected = uiState.settings.graphicsQuality == quality
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectGraphicsQuality(quality) },
+                            label = { Text(quality.label, fontSize = 11.sp) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("quality_${quality.name.lowercase()}"),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = RacingRed,
+                                selectedLabelColor = PureWhite,
+                                containerColor = CarbonElevated,
+                                labelColor = SteelMist
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResetProgressSection(onResetClick: () -> Unit) {
+    Column {
+        SectionHeader("LOCAL STORAGE")
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = onResetClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .testTag("reset_progress_button"),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, RacingRed.copy(alpha = 0.7f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = RacingRedBright)
+        ) {
+            Icon(imageVector = Icons.Filled.DeleteForever, contentDescription = null)
+            Spacer(modifier = Modifier.size(8.dp))
+            Text(
+                text = stringResource(R.string.setting_reset_progress),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+    }
+}
+
+@Composable
 private fun SectionHeader(title: String) {
     Text(
         text = title,
@@ -265,45 +409,4 @@ private fun SectionHeader(title: String) {
         ),
         color = RacingRedBright
     )
-}
-
-@Composable
-private fun SettingsSwitchRow(
-    title: String,
-    icon: ImageVector,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    testTag: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = SteelMist,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.size(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = PureWhite
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTag),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = PureWhite,
-                checkedTrackColor = RacingRed,
-                uncheckedThumbColor = SteelMist,
-                uncheckedTrackColor = CarbonElevated
-            )
-        )
-    }
 }

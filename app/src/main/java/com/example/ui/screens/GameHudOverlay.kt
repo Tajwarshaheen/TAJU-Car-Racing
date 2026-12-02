@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,28 +44,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.game.RacingSessionState
 import com.example.model.CameraMode
+import com.example.model.GameMode
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
+import com.example.ui.theme.EmeraldCheck
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRedBright
 import com.example.ui.theme.SteelMist
 import com.example.ui.theme.TelemetryCyan
+import kotlin.math.ceil
 
 @Composable
 fun GameHudOverlay(
     mapName: String,
-    score: Int,
-    distanceMeters: Int,
-    coins: Int,
-    speedKmh: Int,
-    maxSpeedKmh: Int,
-    rpmNorm: Float,
-    nitroEnergy: Float,
-    isNitroActive: Boolean,
+    sessionState: RacingSessionState,
     cameraMode: CameraMode,
     isPaused: Boolean,
     onBackClick: () -> Unit,
@@ -72,70 +70,186 @@ fun GameHudOverlay(
     onTogglePause: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val distanceMeters = sessionState.distanceMeters.toInt()
+    val hasTarget = sessionState.targetDistanceMeters > 0f
+    val hasTimer = sessionState.gameMode == GameMode.CAREER ||
+        sessionState.gameMode == GameMode.TIME_TRIAL ||
+        sessionState.gameMode == GameMode.TRAFFIC_CHALLENGE
+
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = CarbonPanel.copy(alpha = 0.9f),
-                border = BorderStroke(1.dp, CarbonStroke)
-            ) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier
-                        .testTag("hud_back_button")
-                        .size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_back_button),
-                        tint = PureWhite
-                    )
-                }
-            }
-
+            // Top-Left: Back + Live Score/Distance/Overtakes/Coins Telemetry
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CarbonPanel.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, CarbonStroke)
+                ) {
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier
+                            .testTag("hud_back_button")
+                            .size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back_button),
+                            tint = PureWhite
+                        )
+                    }
+                }
+
                 HudMetricPill(
                     label = stringResource(R.string.hud_score),
-                    value = score.toString(),
+                    value = sessionState.score.toString(),
                     accent = RacingRedBright,
                     testTag = "hud_score_value"
                 )
                 HudMetricPill(
-                    label = stringResource(R.string.hud_dist),
-                    value = "${distanceMeters}m",
-                    accent = PureWhite,
+                    label = if (hasTarget) "GOAL" else stringResource(R.string.hud_dist),
+                    value = if (hasTarget) "${distanceMeters}/${sessionState.targetDistanceMeters.toInt()}m" else "${distanceMeters}m",
+                    accent = if (hasTarget) EmeraldCheck else PureWhite,
                     testTag = "hud_distance_value"
                 )
+                if (sessionState.gameMode == GameMode.TRAFFIC_CHALLENGE || sessionState.overtakesCount > 0) {
+                    HudMetricPill(
+                        label = "PASS",
+                        value = sessionState.overtakesCount.toString(),
+                        accent = TelemetryCyan,
+                        testTag = "hud_overtakes_value"
+                    )
+                }
                 HudMetricPill(
                     label = stringResource(R.string.hud_coins),
-                    value = coins.toString(),
+                    value = sessionState.coinsCollected.toString(),
                     icon = Icons.Filled.MonetizationOn,
                     accent = CoinGold,
                     testTag = "hud_coins_value"
                 )
             }
 
+            // Top-Center: Active Track + Weather Badge + Timer + Callouts
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = CarbonPanel.copy(alpha = 0.82f),
+                        border = BorderStroke(1.dp, sessionState.gameMode.accentColor.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = "${sessionState.gameMode.title.uppercase()} • ${mapName.uppercase()} • ${sessionState.weather.label.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = TelemetryCyan,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("hud_map_name")
+                        )
+                    }
+
+                    if (hasTimer) {
+                        val secs = ceil(sessionState.remainingTimeSeconds.toDouble()).toInt().coerceAtLeast(0)
+                        val lowTime = secs <= 10
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (lowTime) RacingRedBright.copy(alpha = 0.25f) else CarbonPanel.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, if (lowTime) RacingRedBright else CoinGold.copy(alpha = 0.7f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Timer,
+                                    contentDescription = null,
+                                    tint = if (lowTime) RacingRedBright else CoinGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "${secs}s",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = if (lowTime) RacingRedBright else PureWhite,
+                                    modifier = Modifier.testTag("hud_timer_value")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (sessionState.checkpointBannerTimer > 0f && sessionState.checkpointMessage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = CarbonPanel.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, EmeraldCheck)
+                    ) {
+                        Text(
+                            text = sessionState.checkpointMessage,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = EmeraldCheck,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
+                if (sessionState.nearMissBannerTimer > 0f && sessionState.lastNearMissBonus > 0) {
+                    val comboText = if (sessionState.nearMissCombo > 1) " x${sessionState.nearMissCombo}" else ""
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = CarbonPanel.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, CoinGold.copy(alpha = 0.85f))
+                    ) {
+                        Text(
+                            text = "${stringResource(R.string.hud_near_miss_prefix)}$comboText +${sessionState.lastNearMissBonus}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = CoinGold,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                                .testTag("hud_near_miss_banner")
+                        )
+                    }
+                }
+            }
+
+            // Top-Right: Camera Switch + Pause
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = CarbonPanel.copy(alpha = 0.9f),
+                    color = CarbonPanel.copy(alpha = 0.88f),
                     border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.55f)),
                     onClick = onCycleCamera,
                     modifier = Modifier
@@ -144,9 +258,9 @@ fun GameHudOverlay(
                         .height(48.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Videocam,
@@ -156,7 +270,7 @@ fun GameHudOverlay(
                         )
                         Text(
                             text = cameraMode.shortLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = PureWhite
                         )
                     }
@@ -164,7 +278,7 @@ fun GameHudOverlay(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isPaused) RacingRedBright.copy(alpha = 0.28f) else CarbonPanel.copy(alpha = 0.9f),
+                    color = if (isPaused) RacingRedBright.copy(alpha = 0.28f) else CarbonPanel.copy(alpha = 0.88f),
                     border = BorderStroke(1.dp, if (isPaused) RacingRedBright else CarbonStroke)
                 ) {
                     IconButton(
@@ -183,22 +297,37 @@ fun GameHudOverlay(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        RacingSpeedometerHud(
-            mapName = mapName,
-            speedKmh = speedKmh,
-            maxSpeedKmh = maxSpeedKmh,
-            rpmNorm = rpmNorm,
-            nitroEnergy = nitroEnergy,
-            isNitroActive = isNitroActive
-        )
+        // Countdown Banner (3, 2, 1, GO!)
+        if (sessionState.countdownSecondsRemaining > 0f || sessionState.countdownGoBannerTimer > 0f) {
+            val label = if (sessionState.countdownSecondsRemaining > 0f) {
+                ceil((sessionState.countdownSecondsRemaining / 0.8f).toDouble()).toInt().coerceIn(1, 3).toString()
+            } else {
+                "GO!"
+            }
+            val color = if (label == "GO!") EmeraldCheck else CoinGold
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = CarbonVoid.copy(alpha = 0.86f),
+                border = BorderStroke(2.dp, color),
+                modifier = Modifier.testTag("hud_countdown_banner")
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Black
+                    ),
+                    color = color,
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp)
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun RacingSpeedometerHud(
-    mapName: String,
+fun RacingSpeedometerHud(
     speedKmh: Int,
     maxSpeedKmh: Int,
     rpmNorm: Float,
@@ -215,14 +344,13 @@ private fun RacingSpeedometerHud(
 
     Surface(
         modifier = modifier
-            .widthIn(max = 270.dp)
-            .fillMaxWidth()
+            .widthIn(min = 180.dp, max = 230.dp)
             .testTag("speedometer_hud"),
         shape = RoundedCornerShape(14.dp),
-        color = CarbonPanel.copy(alpha = 0.88f),
+        color = CarbonPanel.copy(alpha = 0.84f),
         border = BorderStroke(
             1.dp,
-            if (isNitroActive) TelemetryCyan.copy(alpha = 0.8f) else CarbonStroke
+            if (isNitroActive) TelemetryCyan.copy(alpha = 0.85f) else CarbonStroke
         )
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -250,24 +378,16 @@ private fun RacingSpeedometerHud(
                     )
                 }
 
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = mapName.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                        color = TelemetryCyan,
-                        modifier = Modifier.testTag("hud_map_name")
-                    )
-                    Text(
-                        text = if (isNitroActive) {
-                            "${stringResource(R.string.hud_nitro_active)} • $maxSpeedKmh"
-                        } else {
-                            "${stringResource(R.string.hud_max_prefix)} $maxSpeedKmh"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        color = if (isNitroActive) TelemetryCyan else SteelMist,
-                        modifier = Modifier.testTag("hud_max_speed_value")
-                    )
-                }
+                Text(
+                    text = if (isNitroActive) {
+                        "${stringResource(R.string.hud_nitro_active)} • $maxSpeedKmh"
+                    } else {
+                        "${stringResource(R.string.hud_max_prefix)} $maxSpeedKmh"
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                    color = if (isNitroActive) TelemetryCyan else SteelMist,
+                    modifier = Modifier.testTag("hud_max_speed_value")
+                )
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -336,11 +456,11 @@ private fun HudMetricPill(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = CarbonPanel.copy(alpha = 0.92f),
+        color = CarbonPanel.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, CarbonStroke)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
@@ -348,9 +468,9 @@ private fun HudMetricPill(
                     imageVector = icon,
                     contentDescription = label,
                     tint = accent,
-                    modifier = Modifier.size(13.dp)
+                    modifier = Modifier.size(14.dp)
                 )
-                Spacer(modifier = Modifier.width(3.dp))
+                Spacer(modifier = Modifier.width(4.dp))
             }
             Column {
                 Text(

@@ -1,4 +1,3 @@
-
 name: TAJU Car Racing Android APK
 
 on:
@@ -12,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build & Validate Debug APK
     runs-on: ubuntu-latest
 
     steps:
@@ -30,13 +29,61 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Run Unit Tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --stacktrace
+
+      - name: Verify APK Integrity and Validate ZIP Package
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -s "$APK_PATH" ]; then
+            echo "ERROR: APK missing or empty at $APK_PATH"
+            exit 1
+          fi
+
+          ls -lh "$APK_PATH"
+          file "$APK_PATH"
+
+          # Verify APK internal archive integrity and AndroidManifest.xml presence
+          unzip -tq "$APK_PATH"
+          unzip -l "$APK_PATH" | grep -q "AndroidManifest.xml"
+
+          # Build and validate a genuine ZIP package containing the APK
+          mkdir -p build/dist
+          zip -j build/dist/TAJU-CAR-RACING-APK.zip "$APK_PATH"
+          unzip -t build/dist/TAJU-CAR-RACING-APK.zip
+          unzip -l build/dist/TAJU-CAR-RACING-APK.zip
 
       - name: Upload TAJU Car Racing APK
         uses: actions/upload-artifact@v4
         with:
-          name: TAJU-Car-Racing-APK
+          name: TAJU-CAR-RACING-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          compression-level: 6
           retention-days: 14
+
+  verify_artifact:
+    name: Verify Uploaded APK Artifact
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Uploaded Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: TAJU-CAR-RACING-APK
+          path: downloaded_apk
+
+      - name: Verify Downloaded APK
+        run: |
+          if [ ! -s "downloaded_apk/app-debug.apk" ]; then
+            echo "ERROR: Downloaded artifact does not contain non-empty app-debug.apk"
+            exit 1
+          fi
+          ls -lh downloaded_apk/app-debug.apk
+          file downloaded_apk/app-debug.apk
+          unzip -tq downloaded_apk/app-debug.apk
+          unzip -l downloaded_apk/app-debug.apk | grep -q "AndroidManifest.xml"

@@ -143,7 +143,7 @@ class ExampleUnitTest {
                 musicEnabled = false,
                 vibrationEnabled = true,
                 controlScheme = ControlScheme.TILT_STEER,
-                graphicsQuality = GraphicsQuality.BALANCED
+                graphicsQuality = GraphicsQuality.MEDIUM
             )
         )
 
@@ -158,7 +158,7 @@ class ExampleUnitTest {
         assertFalse(loaded.settings.soundEnabled)
         assertFalse(loaded.settings.musicEnabled)
         assertEquals(ControlScheme.TILT_STEER, loaded.settings.controlScheme)
-        assertEquals(GraphicsQuality.BALANCED, loaded.settings.graphicsQuality)
+        assertEquals(GraphicsQuality.MEDIUM, loaded.settings.graphicsQuality)
 
         reloadedRepo.resetProgress()
         val resetState = reloadedRepo.loadState()
@@ -235,10 +235,21 @@ class ExampleUnitTest {
 
     private fun safeSteerAwayFromTraffic(engine: RacingEngine): SteerInput {
         val s = engine.state
-        val danger = s.traffic.firstOrNull {
-            kotlin.math.abs(it.xNorm - s.playerXNorm) < 0.22f && it.yNorm in 0.40f..0.82f
-        } ?: return SteerInput.NONE
-        return if (s.playerXNorm <= danger.xNorm && s.playerXNorm > 0.25f) SteerInput.LEFT else SteerInput.RIGHT
+        val safestLane = (0 until RacingEngine.LANE_COUNT).maxByOrNull { lane ->
+            val lx = RacingEngine.laneCenter(lane)
+            val nearestDanger = s.traffic
+                .filter { kotlin.math.abs(it.xNorm - lx) < 0.18f && it.yNorm <= RacingEngine.PLAYER_Y_NORM + 0.06f }
+                .maxOfOrNull { it.yNorm }
+            val clearanceScore = if (nearestDanger == null) 10f else (RacingEngine.PLAYER_Y_NORM - nearestDanger)
+            val directionBias = if (RacingEngine.isOncomingLane(lane)) 0f else 0.15f
+            clearanceScore + directionBias
+        } ?: 2
+        val targetX = RacingEngine.laneCenter(safestLane)
+        return when {
+            s.playerXNorm < targetX - 0.025f -> SteerInput.RIGHT
+            s.playerXNorm > targetX + 0.025f -> SteerInput.LEFT
+            else -> SteerInput.NONE
+        }
     }
 
     @Test
@@ -353,15 +364,18 @@ class ExampleUnitTest {
     @Test
     fun engineInterpolatesSmoothSteerTiltAndClampsBounds() {
         val engine = RacingEngine(Random(7))
-        repeat(40) {
-            engine.step(deltaSeconds = 0.03f, steer = SteerInput.LEFT, accelerate = true)
+        repeat(25) {
+            engine.step(deltaSeconds = 0.03f, steer = SteerInput.LEFT, accelerate = false)
         }
+        assertFalse(engine.state.isGameOver)
         assertEquals(RacingEngine.MIN_PLAYER_X, engine.state.playerXNorm, 0.001f)
         assertTrue("Expected negative smoothSteer tilt on left turn", engine.state.smoothSteer < -0.5f)
 
-        repeat(80) {
-            engine.step(deltaSeconds = 0.03f, steer = SteerInput.RIGHT, accelerate = true)
+        engine.reset()
+        repeat(20) {
+            engine.step(deltaSeconds = 0.03f, steer = SteerInput.RIGHT, accelerate = false)
         }
+        assertFalse(engine.state.isGameOver)
         assertEquals(RacingEngine.MAX_PLAYER_X, engine.state.playerXNorm, 0.001f)
         assertTrue("Expected positive smoothSteer tilt on right turn", engine.state.smoothSteer > 0.5f)
     }
@@ -412,12 +426,88 @@ class ExampleUnitTest {
             val next = engine.step(deltaSeconds = 0.03f, steer = steer, accelerate = true)
             if (next.coinsCollected > 0) {
                 sawCoinCollected = true
-                val expectedScore = (next.distanceMeters * 2.5f).toInt() + next.coinsCollected * 50
+                val expectedScore = (next.distanceMeters * 2.5f).toInt() + next.coinsCollected * 50 + next.nearMissBonusScore
                 assertEquals(expectedScore, next.score)
                 break
             }
         }
         assertTrue("Expected at least one coin to be collected", sawCoinCollected)
+    }
+
+    @Test
+    fun fourLaneHighwayStartsPlayerOnRightSideAndDefinesFourDistinctLanes() {
+        val engine = RacingEngine(Random(7))
+        assertEquals(4, RacingEngine.LANE_COUNT)
+        assertEquals(0.125f, RacingEngine.laneCenter(0), 0.0001f)
+        assertEquals(0.375f, RacingEngine.laneCenter(1), 0.0001f)
+        assertEquals(0.625f, RacingEngine.laneCenter(2), 0.0001f)
+        assertEquals(0.875f, RacingEngine.laneCenter(3), 0.0001f)
+        assertEquals(0.625f, engine.state.playerXNorm, 0.0001f)
+        assertTrue(RacingEngine.isOncomingLane(0))
+        assertTrue(RacingEngine.isOncomingLane(1))
+        assertFalse(RacingEngine.isOncomingLane(2))
+        assertFalse(RacingEngine.isOncomingLane(3))
+    }
+
+    @Test
+    fun twoWayTrafficSpawnsInBothDirectionsMaintainsLanesAndLeavesOvertakingPath() {
+        val engine = RacingEngine(Random(2026))
+        var sawOncoming = false
+        var sawSameDirection = false
+        var sawNearMiss = false
+
+        repeat(450) {
+            val state = engine.step(
+                deltaSeconds = 0.04f,
+                steer = safeSteerAwayFromTraffic(engine),
+                accelerate = true
+            )
+            if (state.isGameOver) {
+                engine.reset()
+                return@repeat
+            }
+
+            // Guarantee all 4 lanes never become simultaneously blocked in spawn band
+            val topBlockedLanes = state.traffic
+                .filter { it.yNorm < RacingEngine.TOP_SPAWN_CLEARANCE_Y }
+                .map { it.lane }
+                .distinct()
+            assertTrue("Expected at least one open lane for overtaking", topBlockedLanes.size < RacingEngine.LANE_COUNT)
+
+            for (car in state.traffic) {
+                // Vehicles stay strictly in their assigned lane without crossing center divider
+                assertEquals(RacingEngine.laneCenter(car.lane), car.xNorm, 0.0001f)
+                if (RacingEngine.isOncomingLane(car.lane)) {
+                    assertTrue(car.isOncoming)
+                    assertTrue("Oncoming vehicle speedNorm must be negative", car.speedNormPerSec < 0f)
+                    sawOncoming = true
+                } else {
+                    assertFalse(car.isOncoming)
+                    assertTrue("Same-direction vehicle speedNorm must be positive", car.speedNormPerSec > 0f)
+                    sawSameDirection = true
+                }
+            }
+
+            // Verify vehicles in the same lane do not overlap
+            for (lane in 0 until RacingEngine.LANE_COUNT) {
+                val laneCars = state.traffic.filter { it.lane == lane }.sortedBy { it.yNorm }
+                for (i in 0 until laneCars.size - 1) {
+                    val gap = laneCars[i + 1].yNorm - laneCars[i].yNorm
+                    assertTrue("Same-lane spacing too small ($gap) in lane $lane", gap >= RacingEngine.MIN_SAME_LANE_GAP - 0.01f)
+                }
+            }
+
+            if (state.nearMissCount > 0) {
+                sawNearMiss = true
+                val expectedScore = (state.distanceMeters * 2.5f).toInt() + state.coinsCollected * 50 + state.nearMissBonusScore
+                assertEquals(expectedScore, state.score)
+                assertTrue(state.nearMissBonusScore >= RacingEngine.NEAR_MISS_BONUS_SAME_DIR)
+            }
+        }
+
+        assertTrue("Expected opposite-direction traffic in lanes 0..1", sawOncoming)
+        assertTrue("Expected player-direction traffic in lanes 2..3", sawSameDirection)
+        assertTrue("Expected near-miss overtake bonus during 4-lane pass", sawNearMiss)
     }
 
     @Test

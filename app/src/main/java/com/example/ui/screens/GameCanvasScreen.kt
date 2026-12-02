@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import android.view.Surface as AndroidSurface
+import android.view.WindowManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -29,9 +37,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -63,6 +73,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +89,9 @@ import com.example.game.RacingSessionState
 import com.example.game.SteerInput
 import com.example.model.CameraMode
 import com.example.model.CarCatalog
+import com.example.model.ControlLayout
+import com.example.model.ControlScheme
+import com.example.model.GameMode
 import com.example.model.GameUiState
 import com.example.model.MapCatalog
 import com.example.ui.components.TajuPrimaryButton
@@ -108,16 +122,23 @@ fun GameCanvasScreen(
         nitro: Boolean
     ) -> Unit,
     onSetPaused: (Boolean) -> Unit,
+    onPauseAudio: () -> Unit,
+    onEndFreeDrive: () -> Unit,
     onRestartRace: () -> Unit,
     onBackClick: () -> Unit,
     onCycleCamera: () -> Unit,
     onGameOver: () -> Unit,
+    onOpenMusicPlayer: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val selectedCar = CarCatalog.getById(uiState.selectedCarId)
-    val selectedMap = MapCatalog.getById(uiState.selectedMapId)
+    val context = LocalContext.current
+    val selectedCar = CarCatalog.getCustomizedCar(uiState)
+    val selectedMap = MapCatalog.getById(sessionState.mapId)
+    val controlScheme = uiState.settings.controlScheme
+    val controlLayout = uiState.settings.controlLayout
 
     var touchSteer by remember { mutableStateOf(SteerInput.NONE) }
+    var tiltSteer by remember { mutableStateOf(SteerInput.NONE) }
     var leftKeyDown by remember { mutableStateOf(false) }
     var rightKeyDown by remember { mutableStateOf(false) }
 
@@ -131,7 +152,9 @@ fun GameCanvasScreen(
     val activeSteer = when {
         leftKeyDown && !rightKeyDown -> SteerInput.LEFT
         rightKeyDown && !leftKeyDown -> SteerInput.RIGHT
-        else -> touchSteer
+        touchSteer != SteerInput.NONE -> touchSteer
+        controlScheme == ControlScheme.TILT_STEER -> tiltSteer
+        else -> SteerInput.NONE
     }
     val isAccelerateHeld = touchAccelerate || accelKeyDown
     val isBrakeHeld = touchBrake || brakeKeyDown
@@ -143,14 +166,15 @@ fun GameCanvasScreen(
     val currentNitro by rememberUpdatedState(isNitroHeld)
     val latestOnStepRace by rememberUpdatedState(onStepRace)
     val latestOnSetPaused by rememberUpdatedState(onSetPaused)
+    val latestOnPauseAudio by rememberUpdatedState(onPauseAudio)
     val latestIsGameOver by rememberUpdatedState(sessionState.isGameOver)
 
     val cameraMode = uiState.cameraMode
     val horizonRatio by animateFloatAsState(
         targetValue = when (cameraMode) {
-            CameraMode.CHASE -> 0.27f
-            CameraMode.HOOD -> 0.31f
-            CameraMode.COCKPIT -> 0.30f
+            CameraMode.CHASE -> 0.33f
+            CameraMode.HOOD -> 0.35f
+            CameraMode.COCKPIT -> 0.34f
         },
         animationSpec = tween(durationMillis = 320),
         label = "cam_horizon"
@@ -158,8 +182,8 @@ fun GameCanvasScreen(
     val roadWidthScale by animateFloatAsState(
         targetValue = when (cameraMode) {
             CameraMode.CHASE -> 1.0f
-            CameraMode.HOOD -> 1.22f
-            CameraMode.COCKPIT -> 1.28f
+            CameraMode.HOOD -> 1.18f
+            CameraMode.COCKPIT -> 1.24f
         },
         animationSpec = tween(durationMillis = 320),
         label = "cam_road_scale"
@@ -189,7 +213,6 @@ fun GameCanvasScreen(
         label = "cockpit_alpha"
     )
 
-    // Pre-allocated Path objects to avoid per-frame GC allocations
     val scratchPath = remember { Path() }
     val mountainPathBack = remember { Path() }
     val mountainPathFront = remember { Path() }
@@ -202,20 +225,70 @@ fun GameCanvasScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && !latestIsGameOver) {
-                latestOnSetPaused(true)
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                latestOnPauseAudio()
+                if (!latestIsGameOver) {
+                    latestOnSetPaused(true)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            latestOnPauseAudio()
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
-    // 60 FPS Racing Loop backed by ViewModel state
+    // Accelerometer listener for TILT_STEER mode
+    DisposableEffect(controlScheme, isPaused, sessionState.isGameOver, uiState.settings.steeringSensitivity) {
+        if (controlScheme != ControlScheme.TILT_STEER || isPaused || sessionState.isGameOver) {
+            tiltSteer = SteerInput.NONE
+            onDispose { }
+        } else {
+            val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            val displayRotation = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    context.display?.rotation ?: AndroidSurface.ROTATION_90
+                } else {
+                    @Suppress("DEPRECATION")
+                    (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+                        ?.defaultDisplay?.rotation ?: AndroidSurface.ROTATION_90
+                }
+            }.getOrDefault(AndroidSurface.ROTATION_90)
+
+            val deadzone = (1.35f / uiState.settings.steeringSensitivity.coerceIn(0.6f, 1.5f))
+                .coerceIn(0.75f, 2.2f)
+
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.values.size < 2) return
+                    val rawY = event.values[1]
+                    val tiltAxis = if (displayRotation == AndroidSurface.ROTATION_270) -rawY else rawY
+                    tiltSteer = when {
+                        tiltAxis > deadzone -> SteerInput.LEFT
+                        tiltAxis < -deadzone -> SteerInput.RIGHT
+                        else -> SteerInput.NONE
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+
+            if (sensorManager != null && accelerometer != null) {
+                sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+            }
+            onDispose {
+                sensorManager?.unregisterListener(listener)
+                tiltSteer = SteerInput.NONE
+            }
+        }
+    }
+
     LaunchedEffect(isPaused, sessionState.isGameOver) {
         if (isPaused || sessionState.isGameOver) {
             touchSteer = SteerInput.NONE
+            tiltSteer = SteerInput.NONE
             leftKeyDown = false
             rightKeyDown = false
             touchAccelerate = false
@@ -308,7 +381,7 @@ fun GameCanvasScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("game_canvas_surface")
-                .pointerInput(isPaused, sessionState.isGameOver) {
+                .pointerInput(isPaused, sessionState.isGameOver, controlScheme) {
                     if (isPaused || sessionState.isGameOver) return@pointerInput
                     awaitPointerEventScope {
                         while (true) {
@@ -318,10 +391,24 @@ fun GameCanvasScreen(
                                 touchSteer = SteerInput.NONE
                             } else {
                                 val deltaX = activePointer.position.x - activePointer.previousPosition.x
-                                touchSteer = when {
-                                    abs(deltaX) > 2.5f -> if (deltaX < 0f) SteerInput.LEFT else SteerInput.RIGHT
-                                    activePointer.position.x < size.width / 2f -> SteerInput.LEFT
-                                    else -> SteerInput.RIGHT
+                                touchSteer = when (controlScheme) {
+                                    ControlScheme.SPLIT_TAP -> {
+                                        if (activePointer.position.x < size.width / 2f) SteerInput.LEFT else SteerInput.RIGHT
+                                    }
+                                    ControlScheme.TILT_STEER -> {
+                                        if (abs(deltaX) > 3.0f) {
+                                            if (deltaX < 0f) SteerInput.LEFT else SteerInput.RIGHT
+                                        } else {
+                                            SteerInput.NONE
+                                        }
+                                    }
+                                    ControlScheme.TOUCH_LANES -> {
+                                        when {
+                                            abs(deltaX) > 2.5f -> if (deltaX < 0f) SteerInput.LEFT else SteerInput.RIGHT
+                                            activePointer.position.x < size.width / 2f -> SteerInput.LEFT
+                                            else -> SteerInput.RIGHT
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -332,6 +419,7 @@ fun GameCanvasScreen(
                 sessionState = sessionState,
                 map = selectedMap,
                 car = selectedCar,
+                graphicsQuality = uiState.settings.graphicsQuality,
                 horizonRatio = horizonRatio,
                 roadWidthScale = roadWidthScale,
                 camTrackMult = camTrackMult,
@@ -344,17 +432,10 @@ fun GameCanvasScreen(
             )
         }
 
-        // Top Live Telemetry HUD + Speedometer + Camera Switch
+        // Top Live Telemetry Strip + Track Name + Countdown + Mode Timers + Camera & Pause Controls
         GameHudOverlay(
             mapName = selectedMap.name,
-            score = sessionState.score,
-            distanceMeters = sessionState.distanceMeters.toInt(),
-            coins = sessionState.coinsCollected,
-            speedKmh = sessionState.speedKmh,
-            maxSpeedKmh = sessionState.maxSpeedKmh,
-            rpmNorm = sessionState.rpmNorm,
-            nitroEnergy = sessionState.nitroEnergy,
-            isNitroActive = sessionState.isNitroActive,
+            sessionState = sessionState,
             cameraMode = cameraMode,
             isPaused = isPaused,
             onBackClick = onBackClick,
@@ -367,42 +448,53 @@ fun GameCanvasScreen(
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
-        // Bottom Controls: Steering on the Left, Nitro/Brake/Accelerator on the Right
+        // Bottom Landscape Control Deck: Adapts cleanly to ControlScheme & ControlLayout (Standard / Swapped)
         if (!isPaused && !sessionState.isGameOver) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SteerTouchPad(
-                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = stringResource(R.string.cd_steer_left),
-                        isActive = activeSteer == SteerInput.LEFT,
-                        testTag = "steer_left_button",
-                        onPressChange = { pressed ->
-                            touchSteer = if (pressed) SteerInput.LEFT else SteerInput.NONE
+            val steeringCluster: @Composable () -> Unit = {
+                when (controlScheme) {
+                    ControlScheme.TOUCH_LANES -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            SteerTouchPad(
+                                icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.cd_steer_left),
+                                isActive = activeSteer == SteerInput.LEFT,
+                                testTag = "steer_left_button",
+                                onPressChange = { pressed ->
+                                    touchSteer = if (pressed) SteerInput.LEFT else SteerInput.NONE
+                                }
+                            )
+                            SteerTouchPad(
+                                icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.cd_steer_right),
+                                isActive = activeSteer == SteerInput.RIGHT,
+                                testTag = "steer_right_button",
+                                onPressChange = { pressed ->
+                                    touchSteer = if (pressed) SteerInput.RIGHT else SteerInput.NONE
+                                }
+                            )
                         }
-                    )
-                    SteerTouchPad(
-                        icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = stringResource(R.string.cd_steer_right),
-                        isActive = activeSteer == SteerInput.RIGHT,
-                        testTag = "steer_right_button",
-                        onPressChange = { pressed ->
-                            touchSteer = if (pressed) SteerInput.RIGHT else SteerInput.NONE
-                        }
-                    )
+                    }
+                    ControlScheme.SPLIT_TAP -> {
+                        ControlHintPill(
+                            text = "HOLD LEFT / RIGHT TO STEER",
+                            isActive = activeSteer != SteerInput.NONE
+                        )
+                    }
+                    ControlScheme.TILT_STEER -> {
+                        ControlHintPill(
+                            text = "TILT DEVICE OR DRAG TO STEER",
+                            isActive = activeSteer != SteerInput.NONE
+                        )
+                    }
                 }
+            }
 
+            val pedalsCluster: @Composable () -> Unit = {
                 Column(
-                    horizontalAlignment = Alignment.End,
+                    horizontalAlignment = if (controlLayout == ControlLayout.SWAPPED) Alignment.Start else Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NitroTouchButton(
@@ -413,7 +505,7 @@ fun GameCanvasScreen(
                     )
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
                         PedalTouchButton(
@@ -423,7 +515,7 @@ fun GameCanvasScreen(
                             isActive = isBrakeHeld,
                             activeColor = RacingRed,
                             activeBorder = RacingRedBright,
-                            width = 58.dp,
+                            width = 64.dp,
                             height = 62.dp,
                             testTag = "brake_button",
                             onPressChange = { pressed -> touchBrake = pressed }
@@ -435,28 +527,57 @@ fun GameCanvasScreen(
                             isActive = isAccelerateHeld && !isBrakeHeld,
                             activeColor = EmeraldCheck,
                             activeBorder = Color(0xFF34D399),
-                            width = 64.dp,
-                            height = 74.dp,
+                            width = 72.dp,
+                            height = 76.dp,
                             testTag = "accelerate_button",
                             onPressChange = { pressed -> touchAccelerate = pressed }
                         )
                     }
                 }
             }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                if (controlLayout == ControlLayout.SWAPPED) {
+                    pedalsCluster()
+                } else {
+                    steeringCluster()
+                }
+
+                RacingSpeedometerHud(
+                    speedKmh = sessionState.speedKmh,
+                    maxSpeedKmh = sessionState.maxSpeedKmh,
+                    rpmNorm = sessionState.rpmNorm,
+                    nitroEnergy = sessionState.nitroEnergy,
+                    isNitroActive = sessionState.isNitroActive
+                )
+
+                if (controlLayout == ControlLayout.SWAPPED) {
+                    steeringCluster()
+                } else {
+                    pedalsCluster()
+                }
+            }
         }
 
-        // Pause Overlay Modal
+        // Landscape Pause Overlay Modal
         if (isPaused && !sessionState.isGameOver) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(CarbonVoid.copy(alpha = 0.72f))
-                    .padding(20.dp),
+                    .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(
                     modifier = Modifier
-                        .widthIn(max = 420.dp)
+                        .widthIn(max = 520.dp)
                         .fillMaxWidth()
                         .testTag("pause_overlay_card"),
                     shape = RoundedCornerShape(22.dp),
@@ -466,7 +587,7 @@ fun GameCanvasScreen(
                     Column(
                         modifier = Modifier
                             .verticalScroll(rememberScrollState())
-                            .padding(22.dp),
+                            .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -475,20 +596,40 @@ fun GameCanvasScreen(
                             color = PureWhite,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = stringResource(R.string.game_paused_subtitle),
+                            text = "${sessionState.gameMode.title.uppercase()} • ${selectedMap.name.uppercase()} • ${sessionState.weather.label.uppercase()}",
                             style = MaterialTheme.typography.labelSmall,
                             color = SteelMist,
                             textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         TajuPrimaryButton(
                             text = stringResource(R.string.hud_resume),
                             icon = Icons.Filled.PlayArrow,
                             onClick = { onSetPaused(false) },
                             testTag = "resume_race_button"
                         )
+                        if (sessionState.gameMode == GameMode.FREE_DRIVE) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            TajuSecondaryButton(
+                                text = stringResource(R.string.finish_cruise),
+                                icon = Icons.Filled.Flag,
+                                onClick = onEndFreeDrive,
+                                testTag = "pause_finish_cruise_button",
+                                accentColor = EmeraldCheck
+                            )
+                        }
+                        if (onOpenMusicPlayer != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            TajuSecondaryButton(
+                                text = stringResource(R.string.music_player_title),
+                                icon = Icons.Filled.LibraryMusic,
+                                onClick = onOpenMusicPlayer,
+                                testTag = "pause_music_player_button",
+                                accentColor = TelemetryCyan
+                            )
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -518,6 +659,28 @@ fun GameCanvasScreen(
 }
 
 @Composable
+private fun ControlHintPill(
+    text: String,
+    isActive: Boolean
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isActive) RacingRed.copy(alpha = 0.85f) else CarbonPanel.copy(alpha = 0.78f),
+        border = BorderStroke(1.dp, if (isActive) RacingRedBright else CarbonStroke)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = if (isActive) PureWhite else SteelMist,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        )
+    }
+}
+
+@Composable
 private fun SteerTouchPad(
     icon: ImageVector,
     contentDescription: String,
@@ -529,7 +692,7 @@ private fun SteerTouchPad(
     Box(
         modifier = Modifier
             .testTag(testTag)
-            .size(62.dp)
+            .size(70.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
                 if (isActive) RacingRed.copy(alpha = 0.88f) else CarbonElevated.copy(alpha = 0.72f)
@@ -554,7 +717,7 @@ private fun SteerTouchPad(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = PureWhite,
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(36.dp)
         )
     }
 }
@@ -633,7 +796,7 @@ private fun NitroTouchButton(
         modifier = Modifier
             .testTag("nitro_button")
             .minimumInteractiveComponentSize()
-            .size(width = 130.dp, height = 48.dp)
+            .size(width = 146.dp, height = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(
                 when {

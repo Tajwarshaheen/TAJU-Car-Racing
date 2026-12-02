@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w850dp-h400dp-land")
 class ExampleRobolectricTest {
 
     @get:Rule
@@ -32,8 +32,9 @@ class ExampleRobolectricTest {
     @Test
     fun playStartsLiveRaceAndSupportsPauseResumeAndMenuReturn() {
         composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
         composeTestRule.onNodeWithTag("play_button").performClick()
-        composeTestRule.waitForIdle()
+        repeat(45) { composeTestRule.mainClock.advanceTimeByFrame() }
 
         composeTestRule.onNodeWithTag("game_canvas_surface").assertIsDisplayed()
         composeTestRule.onNodeWithTag("steer_left_button").assertIsDisplayed()
@@ -41,26 +42,29 @@ class ExampleRobolectricTest {
 
         // Pause and resume
         composeTestRule.onNodeWithTag("hud_pause_button").performClick()
-        composeTestRule.waitForIdle()
+        repeat(10) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("pause_overlay_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("resume_race_button").performClick()
-        composeTestRule.waitForIdle()
+        repeat(10) { composeTestRule.mainClock.advanceTimeByFrame() }
 
         // Return to Main Menu via Pause overlay
         composeTestRule.onNodeWithTag("hud_pause_button").performClick()
-        composeTestRule.waitForIdle()
+        repeat(10) { composeTestRule.mainClock.advanceTimeByFrame() }
         composeTestRule.onNodeWithTag("pause_menu_button").performClick()
+        repeat(45) { composeTestRule.mainClock.advanceTimeByFrame() }
+
+        composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("play_button").assertIsDisplayed()
 
-        // Navigate GARAGE -> select TAJU Stealth GT -> Back
+        // Navigate GARAGE -> select TAJU Stealth V8 -> Back
         composeTestRule.onNodeWithTag("garage_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("select_car_taju_stealth").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("garage_back_button").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("TAJU Stealth GT").assertIsDisplayed()
+        composeTestRule.onNodeWithText("TAJU Stealth V8").assertIsDisplayed()
     }
 
     @Test
