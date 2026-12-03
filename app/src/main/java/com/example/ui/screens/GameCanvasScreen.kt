@@ -61,8 +61,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,6 +103,7 @@ import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.PitCharcoal
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
@@ -579,13 +582,22 @@ fun GameCanvasScreen(
                     modifier = Modifier
                         .widthIn(max = 520.dp)
                         .fillMaxWidth()
+                        .shadow(
+                            elevation = 18.dp,
+                            shape = RoundedCornerShape(24.dp),
+                            ambientColor = RacingRed.copy(alpha = 0.35f)
+                        )
                         .testTag("pause_overlay_card"),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.5.dp, RacingRed.copy(alpha = 0.75f))
+                    border = BorderStroke(
+                        1.5.dp,
+                        Brush.verticalGradient(listOf(RacingRedBright.copy(alpha = 0.85f), CarbonStroke))
+                    )
                 ) {
                     Column(
                         modifier = Modifier
+                            .background(Brush.verticalGradient(listOf(PitCharcoal, CarbonPanel)))
                             .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -608,7 +620,8 @@ fun GameCanvasScreen(
                             text = stringResource(R.string.hud_resume),
                             icon = Icons.Filled.PlayArrow,
                             onClick = { onSetPaused(false) },
-                            testTag = "resume_race_button"
+                            testTag = "resume_race_button",
+                            height = 60.dp
                         )
                         if (sessionState.gameMode == GameMode.FREE_DRIVE) {
                             Spacer(modifier = Modifier.height(10.dp))

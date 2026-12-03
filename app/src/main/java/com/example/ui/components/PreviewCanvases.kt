@@ -12,9 +12,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import com.example.model.CarBodyStyle
 import com.example.model.GameMap
-import com.example.model.NeonColor
 import com.example.model.RaceCar
 import com.example.model.RimStyle
 import com.example.model.SceneryTheme
@@ -22,10 +22,10 @@ import com.example.model.SpoilerStyle
 import com.example.model.TimeOfDay
 import com.example.model.WeatherType
 import com.example.ui.theme.CarbonPanel
-import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRedBright
+import com.example.ui.theme.ShowroomFloor
 import com.example.ui.theme.TelemetryCyan
 import kotlin.math.PI
 import kotlin.math.cos
@@ -34,89 +34,184 @@ import kotlin.math.sin
 @Composable
 fun CarPreviewCanvas(
     car: RaceCar,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ambientPhase: Float = 0f
 ) {
     val bodyPath = remember { Path() }
     val cabinPath = remember { Path() }
     val windowPath = remember { Path() }
+    val lightConePath = remember { Path() }
+    val sheenPath = remember { Path() }
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
 
-        // Studio backdrop
+        val floorY = h * 0.77f
+        val pulse = 0.5f + 0.5f * sin(ambientPhase)
+
+        // 1. Deep showroom dome backdrop
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF0A0D14), Color(0xFF131823), CarbonPanel)
+                colors = listOf(
+                    Color(0xFF06080D),
+                    Color(0xFF0E131E),
+                    Color(0xFF151B28),
+                    ShowroomFloor
+                )
             )
         )
 
-        // Spotlight glow tinted with car primary/stripe color
+        // 2. Overhead studio light beam cone
+        lightConePath.reset()
+        lightConePath.moveTo(w * 0.24f, 0f)
+        lightConePath.lineTo(w * 0.76f, 0f)
+        lightConePath.lineTo(w * 0.94f, floorY)
+        lightConePath.lineTo(w * 0.06f, floorY)
+        lightConePath.close()
+        drawPath(
+            path = lightConePath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    PureWhite.copy(alpha = 0.07f + pulse * 0.025f),
+                    car.primaryColor.copy(alpha = 0.06f),
+                    Color.Transparent
+                ),
+                startY = 0f,
+                endY = floorY
+            )
+        )
+
+        // 3. Ambient colored halo behind the car silhouette
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    car.primaryColor.copy(alpha = 0.28f),
-                    car.stripeColor.copy(alpha = 0.08f),
+                    car.primaryColor.copy(alpha = 0.30f + pulse * 0.06f),
+                    car.stripeColor.copy(alpha = 0.10f),
                     Color.Transparent
                 ),
-                center = Offset(w * 0.52f, h * 0.52f),
-                radius = maxOf(w, h) * 0.62f
+                center = Offset(w * 0.50f, h * 0.48f),
+                radius = maxOf(w, h) * 0.58f
             ),
-            radius = maxOf(w, h) * 0.62f,
-            center = Offset(w * 0.52f, h * 0.52f)
+            radius = maxOf(w, h) * 0.58f,
+            center = Offset(w * 0.50f, h * 0.48f)
         )
 
-        // Subtle studio floor perspective grid
-        val floorY = h * 0.78f
+        // Subtle horizon strip dividing studio wall and reflective floor
         drawLine(
-            color = car.stripeColor.copy(alpha = 0.28f),
-            start = Offset(0f, floorY),
-            end = Offset(w, floorY),
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    TelemetryCyan.copy(alpha = 0.28f),
+                    car.stripeColor.copy(alpha = 0.38f),
+                    TelemetryCyan.copy(alpha = 0.28f),
+                    Color.Transparent
+                )
+            ),
+            start = Offset(0f, floorY - h * 0.06f),
+            end = Offset(w, floorY - h * 0.06f),
             strokeWidth = 1.5f
         )
+
+        // 4. Reflective showroom floor & turntable platform rings
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF0A0D14), ShowroomFloor),
+                startY = floorY - h * 0.06f,
+                endY = h
+            ),
+            topLeft = Offset(0f, floorY - h * 0.06f),
+            size = Size(w, h - (floorY - h * 0.06f))
+        )
+
+        // Outer turntable ring
+        drawOval(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    TelemetryCyan.copy(alpha = 0.34f),
+                    PureWhite.copy(alpha = 0.26f),
+                    car.stripeColor.copy(alpha = 0.38f),
+                    Color.Transparent
+                )
+            ),
+            topLeft = Offset(w * 0.05f, floorY - h * 0.045f),
+            size = Size(w * 0.90f, h * 0.19f),
+            style = Stroke(width = 2.2f)
+        )
+        drawOval(
+            color = PureWhite.copy(alpha = 0.05f),
+            topLeft = Offset(w * 0.10f, floorY - h * 0.025f),
+            size = Size(w * 0.80f, h * 0.14f),
+            style = Stroke(width = 1.2f)
+        )
+
+        // Subtle perspective grid lines on floor
         for (i in 1..4) {
             val gy = floorY + (h - floorY) * (i / 4f)
             drawLine(
-                color = Color.White.copy(alpha = 0.05f),
+                color = Color.White.copy(alpha = 0.04f),
                 start = Offset(0f, gy),
                 end = Offset(w, gy),
                 strokeWidth = 1f
             )
         }
 
-        // Neon underglow aura
+        // 5. Soft showroom floor reflection under chassis
+        drawOval(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    car.primaryColor.copy(alpha = 0.18f),
+                    Color.Transparent
+                ),
+                startY = floorY,
+                endY = h * 0.94f
+            ),
+            topLeft = Offset(w * 0.12f, floorY),
+            size = Size(w * 0.76f, h * 0.15f)
+        )
+
+        // 6. Neon underglow aura (if equipped)
         val neonColor = car.neonColor.color
         if (neonColor != null) {
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        neonColor.copy(alpha = 0.68f),
-                        neonColor.copy(alpha = 0.22f),
+                        neonColor.copy(alpha = 0.72f),
+                        neonColor.copy(alpha = 0.25f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.50f, h * 0.79f),
-                    radius = w * 0.44f
+                    center = Offset(w * 0.50f, floorY + h * 0.01f),
+                    radius = w * 0.46f
                 ),
-                topLeft = Offset(w * 0.08f, h * 0.69f),
-                size = Size(w * 0.84f, h * 0.20f)
+                topLeft = Offset(w * 0.06f, floorY - h * 0.07f),
+                size = Size(w * 0.88f, h * 0.20f)
             )
         }
 
-        // Ground shadow under car
+        // 7. Multi-layered contact shadow & ambient occlusion under the car
         drawOval(
-            color = Color.Black.copy(alpha = 0.65f),
-            topLeft = Offset(w * 0.11f, h * 0.72f),
-            size = Size(w * 0.78f, h * 0.14f)
+            color = Color.Black.copy(alpha = 0.45f),
+            topLeft = Offset(w * 0.06f, floorY - h * 0.04f),
+            size = Size(w * 0.88f, h * 0.16f)
+        )
+        drawOval(
+            color = Color.Black.copy(alpha = 0.82f),
+            topLeft = Offset(w * 0.11f, floorY - h * 0.015f),
+            size = Size(w * 0.78f, h * 0.095f)
         )
 
+        // 8. Detailed layered side-profile racing car illustration
         drawStyledSideCar(
             car = car,
             w = w,
             h = h,
+            floorY = floorY,
             bodyPath = bodyPath,
             cabinPath = cabinPath,
-            windowPath = windowPath
+            windowPath = windowPath,
+            sheenPath = sheenPath
         )
     }
 }
@@ -125,84 +220,89 @@ private fun DrawScope.drawStyledSideCar(
     car: RaceCar,
     w: Float,
     h: Float,
+    floorY: Float,
     bodyPath: Path,
     cabinPath: Path,
-    windowPath: Path
+    windowPath: Path,
+    sheenPath: Path
 ) {
-    val left = w * 0.13f
-    val right = w * 0.87f
+    val left = w * 0.09f
+    val right = w * 0.91f
     val carW = right - left
-    val groundY = h * 0.79f
+    val groundY = floorY + h * 0.015f
 
     val rideHeight = when (car.bodyStyle) {
-        CarBodyStyle.PERFORMANCE_SUV -> h * 0.12f
-        CarBodyStyle.MUSCLE_CAR -> h * 0.08f
-        CarBodyStyle.SPORT_COUPE -> h * 0.065f
-        CarBodyStyle.SUPERCAR -> h * 0.048f
-        CarBodyStyle.RACE_GT -> h * 0.045f
-        CarBodyStyle.HYPER_PROTO -> h * 0.040f
+        CarBodyStyle.PERFORMANCE_SUV -> h * 0.125f
+        CarBodyStyle.MUSCLE_CAR -> h * 0.082f
+        CarBodyStyle.SPORT_COUPE -> h * 0.068f
+        CarBodyStyle.SUPERCAR -> h * 0.050f
+        CarBodyStyle.RACE_GT -> h * 0.046f
+        CarBodyStyle.HYPER_PROTO -> h * 0.042f
     }
 
     val bodyBottom = groundY - rideHeight
     val beltY = when (car.bodyStyle) {
-        CarBodyStyle.PERFORMANCE_SUV -> bodyBottom - h * 0.24f
-        CarBodyStyle.MUSCLE_CAR -> bodyBottom - h * 0.20f
-        CarBodyStyle.SPORT_COUPE -> bodyBottom - h * 0.18f
-        CarBodyStyle.SUPERCAR -> bodyBottom - h * 0.16f
-        CarBodyStyle.RACE_GT -> bodyBottom - h * 0.17f
-        CarBodyStyle.HYPER_PROTO -> bodyBottom - h * 0.15f
+        CarBodyStyle.PERFORMANCE_SUV -> bodyBottom - h * 0.25f
+        CarBodyStyle.MUSCLE_CAR -> bodyBottom - h * 0.21f
+        CarBodyStyle.SPORT_COUPE -> bodyBottom - h * 0.19f
+        CarBodyStyle.SUPERCAR -> bodyBottom - h * 0.17f
+        CarBodyStyle.RACE_GT -> bodyBottom - h * 0.18f
+        CarBodyStyle.HYPER_PROTO -> bodyBottom - h * 0.16f
     }
     val roofY = when (car.bodyStyle) {
-        CarBodyStyle.PERFORMANCE_SUV -> beltY - h * 0.19f
-        CarBodyStyle.MUSCLE_CAR -> beltY - h * 0.15f
-        CarBodyStyle.SPORT_COUPE -> beltY - h * 0.145f
-        CarBodyStyle.SUPERCAR -> beltY - h * 0.125f
-        CarBodyStyle.RACE_GT -> beltY - h * 0.135f
-        CarBodyStyle.HYPER_PROTO -> beltY - h * 0.115f
+        CarBodyStyle.PERFORMANCE_SUV -> beltY - h * 0.20f
+        CarBodyStyle.MUSCLE_CAR -> beltY - h * 0.155f
+        CarBodyStyle.SPORT_COUPE -> beltY - h * 0.15f
+        CarBodyStyle.SUPERCAR -> beltY - h * 0.13f
+        CarBodyStyle.RACE_GT -> beltY - h * 0.14f
+        CarBodyStyle.HYPER_PROTO -> beltY - h * 0.12f
     }
+
+    val highlightPaint = lerp(car.primaryColor, PureWhite, 0.26f)
+    val shadowPaint = lerp(car.primaryColor, Color.Black, 0.34f)
 
     // Rear spoiler or roof rack
     when (car.spoilerStyle) {
         SpoilerStyle.GT_WING -> {
-            val wingX = left + carW * 0.06f
+            val wingX = left + carW * 0.05f
             drawLine(
                 color = car.secondaryColor,
                 start = Offset(wingX + carW * 0.05f, beltY + 4f),
-                end = Offset(wingX + carW * 0.03f, beltY - h * 0.11f),
-                strokeWidth = 5f
+                end = Offset(wingX + carW * 0.025f, beltY - h * 0.12f),
+                strokeWidth = 6f
             )
             drawRoundRect(
                 color = car.secondaryColor,
-                topLeft = Offset(wingX - carW * 0.02f, beltY - h * 0.13f),
-                size = Size(carW * 0.14f, h * 0.035f),
+                topLeft = Offset(wingX - carW * 0.025f, beltY - h * 0.145f),
+                size = Size(carW * 0.155f, h * 0.038f),
                 cornerRadius = CornerRadius(4f, 4f)
             )
             drawRect(
                 color = car.stripeColor,
-                topLeft = Offset(wingX - carW * 0.02f, beltY - h * 0.13f),
-                size = Size(carW * 0.03f, h * 0.035f)
+                topLeft = Offset(wingX - carW * 0.025f, beltY - h * 0.145f),
+                size = Size(carW * 0.032f, h * 0.038f)
             )
         }
         SpoilerStyle.LIP -> {
             drawRoundRect(
                 color = car.secondaryColor,
-                topLeft = Offset(left + carW * 0.01f, beltY - h * 0.035f),
-                size = Size(carW * 0.09f, h * 0.035f),
+                topLeft = Offset(left + carW * 0.008f, beltY - h * 0.038f),
+                size = Size(carW * 0.095f, h * 0.038f),
                 cornerRadius = CornerRadius(4f, 4f)
             )
         }
         SpoilerStyle.ROOF_RACK -> {
             drawRoundRect(
                 color = car.secondaryColor,
-                topLeft = Offset(left + carW * 0.24f, roofY - h * 0.03f),
-                size = Size(carW * 0.36f, h * 0.024f),
+                topLeft = Offset(left + carW * 0.22f, roofY - h * 0.032f),
+                size = Size(carW * 0.38f, h * 0.025f),
                 cornerRadius = CornerRadius(3f, 3f)
             )
         }
         SpoilerStyle.NONE -> Unit
     }
 
-    // Cabin / Greenhouse silhouette
+    // Cabin / Greenhouse silhouette with metallic roof shading
     cabinPath.reset()
     when (car.bodyStyle) {
         CarBodyStyle.PERFORMANCE_SUV -> {
@@ -218,20 +318,27 @@ private fun DrawScope.drawStyledSideCar(
             cabinPath.lineTo(left + carW * 0.67f, beltY + 3f)
         }
         CarBodyStyle.HYPER_PROTO -> {
-            cabinPath.moveTo(left + carW * 0.20f, beltY + 3f)
-            cabinPath.quadraticTo(left + carW * 0.44f, roofY - h * 0.02f, left + carW * 0.70f, beltY + 3f)
+            cabinPath.moveTo(left + carW * 0.19f, beltY + 3f)
+            cabinPath.quadraticTo(left + carW * 0.44f, roofY - h * 0.025f, left + carW * 0.71f, beltY + 3f)
         }
         else -> {
-            cabinPath.moveTo(left + carW * 0.17f, beltY + 3f)
-            cabinPath.lineTo(left + carW * 0.33f, roofY)
+            cabinPath.moveTo(left + carW * 0.16f, beltY + 3f)
+            cabinPath.lineTo(left + carW * 0.32f, roofY)
             cabinPath.lineTo(left + carW * 0.56f, roofY)
-            cabinPath.lineTo(left + carW * 0.71f, beltY + 3f)
+            cabinPath.lineTo(left + carW * 0.72f, beltY + 3f)
         }
     }
     cabinPath.close()
-    drawPath(cabinPath, color = car.primaryColor)
+    drawPath(
+        path = cabinPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(highlightPaint, car.primaryColor),
+            startY = roofY,
+            endY = beltY
+        )
+    )
 
-    // Tinted glass greenhouse respecting WindowTint
+    // Tinted glass greenhouse respecting WindowTint + glass reflection streak
     windowPath.reset()
     when (car.bodyStyle) {
         CarBodyStyle.PERFORMANCE_SUV -> {
@@ -241,12 +348,12 @@ private fun DrawScope.drawStyledSideCar(
             windowPath.lineTo(left + carW * 0.70f, beltY - 1f)
         }
         CarBodyStyle.HYPER_PROTO -> {
-            windowPath.moveTo(left + carW * 0.25f, beltY - 1f)
-            windowPath.quadraticTo(left + carW * 0.45f, roofY + h * 0.01f, left + carW * 0.67f, beltY - 1f)
+            windowPath.moveTo(left + carW * 0.24f, beltY - 1f)
+            windowPath.quadraticTo(left + carW * 0.45f, roofY + h * 0.01f, left + carW * 0.68f, beltY - 1f)
         }
         else -> {
-            windowPath.moveTo(left + carW * 0.22f, beltY - 1f)
-            windowPath.lineTo(left + carW * 0.35f, roofY + h * 0.028f)
+            windowPath.moveTo(left + carW * 0.21f, beltY - 1f)
+            windowPath.lineTo(left + carW * 0.34f, roofY + h * 0.028f)
             windowPath.lineTo(left + carW * 0.54f, roofY + h * 0.028f)
             windowPath.lineTo(left + carW * 0.68f, beltY - 1f)
         }
@@ -255,15 +362,34 @@ private fun DrawScope.drawStyledSideCar(
     val tintAlpha = car.windowTint.darknessAlpha
     drawPath(
         path = windowPath,
-        brush = Brush.verticalGradient(
+        brush = Brush.linearGradient(
             colors = listOf(
-                Color(0xFF475569).copy(alpha = (1.35f - tintAlpha).coerceIn(0.18f, 0.85f)),
-                Color(0xFF04070D).copy(alpha = tintAlpha)
-            )
+                Color(0xFF64748B).copy(alpha = (1.38f - tintAlpha).coerceIn(0.20f, 0.85f)),
+                Color(0xFF0A111D).copy(alpha = tintAlpha),
+                Color(0xFF020408).copy(alpha = tintAlpha)
+            ),
+            start = Offset(left + carW * 0.30f, roofY),
+            end = Offset(left + carW * 0.56f, beltY)
         )
     )
+    // Specular diagonal glass streak
+    drawLine(
+        color = PureWhite.copy(alpha = (0.45f - tintAlpha * 0.25f).coerceAtLeast(0.12f)),
+        start = Offset(left + carW * 0.36f, roofY + h * 0.035f),
+        end = Offset(left + carW * 0.46f, beltY - 3f),
+        strokeWidth = 3f
+    )
+    // B-pillar separation
+    if (car.bodyStyle != CarBodyStyle.HYPER_PROTO) {
+        drawLine(
+            color = Color(0xFF0B0E14),
+            start = Offset(left + carW * 0.43f, roofY + h * 0.025f),
+            end = Offset(left + carW * 0.42f, beltY),
+            strokeWidth = 3.2f
+        )
+    }
 
-    // Main lower body silhouette
+    // Main lower body silhouette with sculpted metallic gradient
     bodyPath.reset()
     when (car.bodyStyle) {
         CarBodyStyle.PERFORMANCE_SUV -> {
@@ -302,82 +428,177 @@ private fun DrawScope.drawStyledSideCar(
     drawPath(
         path = bodyPath,
         brush = Brush.verticalGradient(
-            colors = listOf(car.primaryColor, car.primaryColor.copy(alpha = 0.82f)),
+            colors = listOf(highlightPaint, car.primaryColor, shadowPaint),
             startY = beltY,
             endY = bodyBottom
         )
     )
 
+    // Lacquer reflection sweep across body panel
+    sheenPath.reset()
+    val midBodyY = beltY + (bodyBottom - beltY) * 0.36f
+    sheenPath.moveTo(left + carW * 0.10f, beltY + h * 0.02f)
+    sheenPath.lineTo(left + carW * 0.72f, beltY + h * 0.025f)
+    sheenPath.lineTo(left + carW * 0.64f, midBodyY)
+    sheenPath.lineTo(left + carW * 0.14f, midBodyY - h * 0.01f)
+    sheenPath.close()
+    drawPath(
+        path = sheenPath,
+        brush = Brush.verticalGradient(
+            colors = listOf(PureWhite.copy(alpha = 0.22f), Color.Transparent),
+            startY = beltY,
+            endY = midBodyY
+        )
+    )
+
+    // Crisp beltline crease highlight & door seam
+    drawLine(
+        color = PureWhite.copy(alpha = 0.36f),
+        start = Offset(left + carW * 0.05f, beltY + h * 0.014f),
+        end = Offset(left + carW * 0.72f, beltY + h * 0.024f),
+        strokeWidth = 1.6f
+    )
+    drawLine(
+        color = Color.Black.copy(alpha = 0.35f),
+        start = Offset(left + carW * 0.37f, beltY + h * 0.02f),
+        end = Offset(left + carW * 0.36f, bodyBottom - h * 0.035f),
+        strokeWidth = 1.6f
+    )
+
     // Racing stripe / side livery accent
     drawRoundRect(
-        color = car.stripeColor.copy(alpha = 0.92f),
-        topLeft = Offset(left + carW * 0.06f, beltY + (bodyBottom - beltY) * 0.34f),
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                car.stripeColor.copy(alpha = 0.75f),
+                car.stripeColor,
+                car.stripeColor.copy(alpha = 0.85f)
+            )
+        ),
+        topLeft = Offset(left + carW * 0.06f, beltY + (bodyBottom - beltY) * 0.44f),
         size = Size(carW * 0.82f, h * 0.028f),
         cornerRadius = CornerRadius(3f, 3f)
+    )
+
+    // Side wing mirror
+    drawRoundRect(
+        color = highlightPaint,
+        topLeft = Offset(left + carW * 0.58f, beltY - h * 0.022f),
+        size = Size(carW * 0.042f, h * 0.026f),
+        cornerRadius = CornerRadius(4f, 4f)
     )
 
     // Carbon side skirt / diffuser / splitter
     drawRect(
         color = car.secondaryColor,
-        topLeft = Offset(left + carW * 0.02f, bodyBottom - h * 0.032f),
-        size = Size(carW * 0.96f, h * 0.032f)
+        topLeft = Offset(left + carW * 0.02f, bodyBottom - h * 0.034f),
+        size = Size(carW * 0.96f, h * 0.034f)
     )
     if (car.bodyStyle == CarBodyStyle.RACE_GT || car.bodyStyle == CarBodyStyle.HYPER_PROTO) {
         drawRect(
             color = car.stripeColor,
-            topLeft = Offset(right - carW * 0.06f, bodyBottom - h * 0.024f),
-            size = Size(carW * 0.08f, h * 0.018f)
+            topLeft = Offset(right - carW * 0.065f, bodyBottom - h * 0.026f),
+            size = Size(carW * 0.085f, h * 0.020f)
         )
     }
 
     // Side air intake scoop for supercars/racers
     if (car.bodyStyle == CarBodyStyle.SUPERCAR || car.bodyStyle == CarBodyStyle.RACE_GT || car.bodyStyle == CarBodyStyle.HYPER_PROTO) {
         drawRoundRect(
-            color = Color(0xFF07090D),
-            topLeft = Offset(left + carW * 0.35f, beltY + h * 0.045f),
-            size = Size(carW * 0.14f, h * 0.075f),
-            cornerRadius = CornerRadius(5f, 5f)
+            color = Color(0xFF06080D),
+            topLeft = Offset(left + carW * 0.34f, beltY + h * 0.045f),
+            size = Size(carW * 0.145f, h * 0.080f),
+            cornerRadius = CornerRadius(6f, 6f)
+        )
+        drawLine(
+            color = car.stripeColor.copy(alpha = 0.65f),
+            start = Offset(left + carW * 0.35f, beltY + h * 0.085f),
+            end = Offset(left + carW * 0.47f, beltY + h * 0.085f),
+            strokeWidth = 2f
         )
     }
 
-    // Headlight & taillight LEDs
+    // Headlight & DRL beam glow
+    val headlightPos = Offset(right - carW * 0.055f, beltY + h * 0.068f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                PureWhite.copy(alpha = 0.48f),
+                TelemetryCyan.copy(alpha = 0.18f),
+                Color.Transparent
+            ),
+            center = headlightPos,
+            radius = h * 0.13f
+        ),
+        radius = h * 0.13f,
+        center = headlightPos
+    )
     drawRoundRect(
         color = PureWhite,
-        topLeft = Offset(right - carW * 0.085f, beltY + h * 0.055f),
-        size = Size(carW * 0.07f, h * 0.028f),
+        topLeft = Offset(right - carW * 0.09f, beltY + h * 0.055f),
+        size = Size(carW * 0.075f, h * 0.030f),
         cornerRadius = CornerRadius(4f, 4f)
+    )
+
+    // Taillight LED + crimson bloom
+    val taillightPos = Offset(left + carW * 0.035f, beltY + h * 0.045f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(RacingRedBright.copy(alpha = 0.45f), Color.Transparent),
+            center = taillightPos,
+            radius = h * 0.09f
+        ),
+        radius = h * 0.09f,
+        center = taillightPos
     )
     drawRoundRect(
         color = RacingRedBright,
-        topLeft = Offset(left + carW * 0.012f, beltY + h * 0.032f),
-        size = Size(carW * 0.055f, h * 0.028f),
+        topLeft = Offset(left + carW * 0.010f, beltY + h * 0.032f),
+        size = Size(carW * 0.058f, h * 0.030f),
         cornerRadius = CornerRadius(3f, 3f)
     )
 
     // Exhaust tip(s)
     drawCircle(
         color = Color(0xFFCBD5E1),
-        radius = h * 0.016f,
-        center = Offset(left + carW * 0.02f, bodyBottom - h * 0.015f)
+        radius = h * 0.017f,
+        center = Offset(left + carW * 0.02f, bodyBottom - h * 0.016f)
     )
     if (car.quadExhaust) {
         drawCircle(
             color = Color(0xFF94A3B8),
-            radius = h * 0.014f,
-            center = Offset(left + carW * 0.05f, bodyBottom - h * 0.015f)
+            radius = h * 0.015f,
+            center = Offset(left + carW * 0.052f, bodyBottom - h * 0.016f)
         )
     }
 
-    // Wheels
+    // Recessed fender wheel-arch wells + larger detailed wheels
     val wheelRadius = when (car.bodyStyle) {
-        CarBodyStyle.PERFORMANCE_SUV -> h * 0.128f
-        else -> h * 0.112f
+        CarBodyStyle.PERFORMANCE_SUV -> h * 0.138f
+        else -> h * 0.122f
     }
     val rearWheelCenter = Offset(left + carW * 0.22f, groundY - wheelRadius)
-    val frontWheelCenter = Offset(left + carW * 0.77f, groundY - wheelRadius)
+    val frontWheelCenter = Offset(left + carW * 0.78f, groundY - wheelRadius)
+
+    drawWheelArchWell(rearWheelCenter, wheelRadius)
+    drawWheelArchWell(frontWheelCenter, wheelRadius)
 
     drawStudioWheel(rearWheelCenter, wheelRadius, car.stripeColor, car.rimStyle)
     drawStudioWheel(frontWheelCenter, wheelRadius, car.stripeColor, car.rimStyle)
+}
+
+private fun DrawScope.drawWheelArchWell(center: Offset, wheelRadius: Float) {
+    val archRadius = wheelRadius * 1.18f
+    drawCircle(
+        color = Color(0xFF04060A),
+        radius = archRadius,
+        center = center
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.14f),
+        radius = archRadius,
+        center = center,
+        style = Stroke(width = 2f)
+    )
 }
 
 private fun DrawScope.drawStudioWheel(
@@ -386,32 +607,48 @@ private fun DrawScope.drawStudioWheel(
     caliperColor: Color,
     rimStyle: RimStyle
 ) {
+    // Tire outer rubber + shoulder tread highlight
     drawCircle(color = Color(0xFF07090C), radius = radius, center = center)
     drawCircle(
-        color = Color(0xFF334155),
-        radius = radius * 0.88f,
+        color = Color(0xFF2B3445),
+        radius = radius * 0.89f,
         center = center,
-        style = Stroke(width = 2f)
+        style = Stroke(width = 2.4f)
     )
+
     val rimColor = when (rimStyle) {
-        RimStyle.STOCK -> Color(0xFF64748B)
-        RimStyle.SPORT_FIVE -> Color(0xFFCBD5E1)
-        RimStyle.TRACK_MULTI -> Color(0xFFF59E0B)
-        RimStyle.DEEP_DISH -> Color(0xFFE2E8F0)
+        RimStyle.STOCK -> Color(0xFF94A3B8)
+        RimStyle.SPORT_FIVE -> Color(0xFFE2E8F0)
+        RimStyle.TRACK_MULTI -> CoinGold
+        RimStyle.DEEP_DISH -> PureWhite
         RimStyle.AERO_BLADE -> TelemetryCyan
     }
-    drawCircle(color = Color(0xFF141821), radius = radius * 0.65f, center = center)
-    drawCircle(color = caliperColor.copy(alpha = 0.8f), radius = radius * 0.26f, center = Offset(center.x + radius * 0.18f, center.y))
+
+    // Brake disc rotor behind spokes
+    drawCircle(color = Color(0xFF1A202C), radius = radius * 0.66f, center = center)
+    drawCircle(
+        color = Color(0xFF475569),
+        radius = radius * 0.50f,
+        center = center,
+        style = Stroke(width = 4f)
+    )
+
+    // Performance brake caliper
+    drawCircle(
+        color = caliperColor.copy(alpha = 0.92f),
+        radius = radius * 0.25f,
+        center = Offset(center.x + radius * 0.22f, center.y - radius * 0.06f)
+    )
 
     val spokeCount = when (rimStyle) {
-        RimStyle.STOCK -> 4
+        RimStyle.STOCK -> 5
         RimStyle.SPORT_FIVE -> 5
-        RimStyle.TRACK_MULTI -> 8
+        RimStyle.TRACK_MULTI -> 9
         RimStyle.DEEP_DISH -> 6
-        RimStyle.AERO_BLADE -> 3
+        RimStyle.AERO_BLADE -> 4
     }
-    val innerR = radius * 0.16f
-    val outerR = radius * 0.62f
+    val innerR = radius * 0.17f
+    val outerR = radius * 0.64f
     for (i in 0 until spokeCount) {
         val angle = (2.0 * PI * i / spokeCount)
         val dx = cos(angle).toFloat()
@@ -420,13 +657,19 @@ private fun DrawScope.drawStudioWheel(
             color = rimColor,
             start = Offset(center.x + dx * innerR, center.y + dy * innerR),
             end = Offset(center.x + dx * outerR, center.y + dy * outerR),
-            strokeWidth = if (rimStyle == RimStyle.AERO_BLADE) 3.4f else 2.2f
+            strokeWidth = if (rimStyle == RimStyle.AERO_BLADE) 3.8f else 2.5f
         )
     }
-    if (rimStyle == RimStyle.DEEP_DISH) {
-        drawCircle(color = rimColor, radius = radius * 0.62f, center = center, style = Stroke(width = 3f))
-    }
-    drawCircle(color = Color(0xFF94A3B8), radius = radius * 0.16f, center = center)
+
+    // Outer alloy lip & center-lock hub
+    drawCircle(
+        color = rimColor.copy(alpha = if (rimStyle == RimStyle.DEEP_DISH) 0.95f else 0.55f),
+        radius = radius * 0.65f,
+        center = center,
+        style = Stroke(width = if (rimStyle == RimStyle.DEEP_DISH) 3.4f else 1.8f)
+    )
+    drawCircle(color = Color(0xFFCBD5E1), radius = radius * 0.18f, center = center)
+    drawCircle(color = caliperColor, radius = radius * 0.08f, center = center)
 }
 
 @Composable
@@ -506,7 +749,7 @@ fun MapPreviewCanvas(
                         topLeft = Offset(w * bx, horizonY - bh),
                         size = Size(bw * 0.92f, bh + 2f)
                     )
-                    if (map.isNight) {
+                    if (map.isNight || showNight) {
                         val winColor = if (i % 2 == 0) CoinGold.copy(alpha = 0.65f) else TelemetryCyan.copy(alpha = 0.65f)
                         for (row in 1..3) {
                             drawRect(
@@ -628,7 +871,7 @@ fun MapPreviewCanvas(
         )
 
         // Lane dashes for oncoming (left) and player-direction (right) pairs
-        val dashColor = if (map.isNight) TelemetryCyan.copy(alpha = 0.85f) else PureWhite.copy(alpha = 0.80f)
+        val dashColor = if (map.isNight || showNight) TelemetryCyan.copy(alpha = 0.85f) else PureWhite.copy(alpha = 0.80f)
         for (laneOffset in floatArrayOf(-0.25f, 0.25f)) {
             for (seg in 0 until 4) {
                 val t0 = seg * 0.25f + 0.04f
@@ -647,7 +890,7 @@ fun MapPreviewCanvas(
         }
 
         // Double center divider separating two-way traffic
-        val centerDividerColor = if (map.isNight) Color(0xFFF59E0B) else Color(0xFFFACC15)
+        val centerDividerColor = if (map.isNight || showNight) Color(0xFFF59E0B) else Color(0xFFFACC15)
         drawLine(
             color = centerDividerColor,
             start = Offset(topCenter - topRoadW * 0.02f, horizonY),
@@ -683,7 +926,7 @@ fun MapPreviewCanvas(
                 val poleColor = map.guardrailColor
                 drawRect(color = poleColor, topLeft = Offset(w * 0.16f, h * 0.50f), size = Size(3f, 34f))
                 drawCircle(
-                    color = if (map.isNight) TelemetryCyan else CoinGold,
+                    color = if (map.isNight || showNight) TelemetryCyan else CoinGold,
                     radius = 5f,
                     center = Offset(w * 0.19f, h * 0.50f)
                 )
@@ -732,12 +975,12 @@ fun MapPreviewCanvas(
         // Bottom gradient fade into card surface
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, CarbonPanel.copy(alpha = 0.85f)),
-                startY = h * 0.68f,
+                colors = listOf(Color.Transparent, CarbonPanel.copy(alpha = 0.88f)),
+                startY = h * 0.65f,
                 endY = h
             ),
-            topLeft = Offset(0f, h * 0.68f),
-            size = Size(w, h * 0.32f)
+            topLeft = Offset(0f, h * 0.65f),
+            size = Size(w, h * 0.35f)
         )
     }
 }

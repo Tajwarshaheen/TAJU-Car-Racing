@@ -1,7 +1,9 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -39,6 +42,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -55,6 +61,7 @@ import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
@@ -88,20 +95,37 @@ fun AudioMixerCard(
     }
 
     Column {
-        Text(
-            text = "AUDIO MIXER & HAPTICS",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                letterSpacing = 1.4.sp
-            ),
-            color = RacingRedBright
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 12.dp, height = 2.5.dp)
+                    .clip(CircleShape)
+                    .background(RacingRedBright)
+            )
+            Text(
+                text = "AUDIO MIXER & HAPTICS",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = RacingRedBright
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = CarbonPanel,
-            border = BorderStroke(1.dp, CarbonStroke),
-            modifier = Modifier.fillMaxWidth()
+            border = BorderStroke(
+                1.dp,
+                Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(8.dp, RoundedCornerShape(18.dp))
         ) {
             Column(
                 modifier = Modifier.padding(14.dp),
@@ -117,7 +141,7 @@ fun AudioMixerCard(
                     },
                     border = BorderStroke(
                         1.dp,
-                        if (settings.musicEngineMixEnabled) TelemetryCyan.copy(alpha = 0.55f) else CarbonStroke
+                        if (settings.musicEngineMixEnabled) TelemetryCyan.copy(alpha = 0.65f) else CarbonStroke
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -142,7 +166,7 @@ fun AudioMixerCard(
                             Column {
                                 Text(
                                     text = stringResource(R.string.setting_music_engine_mix),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = PureWhite
                                 )
                                 Text(
@@ -174,7 +198,7 @@ fun AudioMixerCard(
                 // Audio Mixing Presets (2x2 clean landscape grid)
                 Text(
                     text = stringResource(R.string.audio_presets_label),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite
                 )
                 val presetRows = AudioMixPreset.entries.chunked(2)
@@ -287,7 +311,10 @@ fun AudioMixerCard(
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = CarbonElevated,
-                    border = BorderStroke(1.dp, CarbonStroke),
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

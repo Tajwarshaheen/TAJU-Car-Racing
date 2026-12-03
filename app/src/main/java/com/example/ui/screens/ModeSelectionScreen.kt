@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,7 +42,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,12 +64,14 @@ import com.example.ui.components.MapPreviewCanvas
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.TajuPrimaryButton
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
@@ -97,11 +101,12 @@ fun ModeSelectionScreen(
     val supportedTimes = WeatherCatalog.compatibleTimeOfDayFor(previewMap)
     val displayWeather = if (activeMode == GameMode.CAREER) careerStage.weather else uiState.selectedWeather
     val displayTime = if (activeMode == GameMode.CAREER) careerStage.timeOfDay else uiState.selectedTimeOfDay
+    val ambientPhase = rememberAmbientMenuPhase()
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -109,7 +114,7 @@ fun ModeSelectionScreen(
 
         Column(
             modifier = Modifier
-                .widthIn(max = 1140.dp)
+                .widthIn(max = 1160.dp)
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
@@ -149,10 +154,18 @@ fun ModeSelectionScreen(
                     Surface(
                         modifier = Modifier
                             .weight(1.2f)
-                            .fillMaxHeight(),
-                        shape = RoundedCornerShape(20.dp),
+                            .fillMaxHeight()
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = RoundedCornerShape(22.dp),
+                                ambientColor = activeMode.accentColor.copy(alpha = 0.22f)
+                            ),
+                        shape = RoundedCornerShape(22.dp),
                         color = CarbonPanel,
-                        border = BorderStroke(1.5.dp, activeMode.accentColor.copy(alpha = 0.7f))
+                        border = BorderStroke(
+                            1.5.dp,
+                            Brush.verticalGradient(listOf(activeMode.accentColor.copy(alpha = 0.78f), CarbonStroke))
+                        )
                     ) {
                         Column(
                             modifier = Modifier
@@ -171,8 +184,12 @@ fun ModeSelectionScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(94.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .border(1.dp, CarbonStroke, RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .border(
+                                            1.dp,
+                                            Brush.verticalGradient(listOf(MetallicRim, CarbonStroke)),
+                                            RoundedCornerShape(15.dp)
+                                        )
                                 ) {
                                     MapPreviewCanvas(
                                         map = previewMap,
@@ -186,8 +203,8 @@ fun ModeSelectionScreen(
                                             .background(
                                                 Brush.horizontalGradient(
                                                     colors = listOf(
-                                                        CarbonVoid.copy(alpha = 0.86f),
-                                                        CarbonVoid.copy(alpha = 0.35f)
+                                                        CarbonVoid.copy(alpha = 0.90f),
+                                                        CarbonVoid.copy(alpha = 0.42f)
                                                     )
                                                 )
                                             )
@@ -199,7 +216,10 @@ fun ModeSelectionScreen(
                                     ) {
                                         Text(
                                             text = activeMode.title.uppercase(),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            ),
                                             color = activeMode.accentColor
                                         )
                                         Text(
@@ -208,7 +228,7 @@ fun ModeSelectionScreen(
                                             } else {
                                                 previewMap.name
                                             },
-                                            style = MaterialTheme.typography.titleLarge,
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                                             color = PureWhite
                                         )
                                         Text(
@@ -222,11 +242,7 @@ fun ModeSelectionScreen(
                                 }
 
                                 if (activeMode == GameMode.CAREER) {
-                                    Text(
-                                        text = "CAREER STAGES (${uiState.highestCareerStageCompleted}/${CareerCatalog.stages.size} CLEARED)",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = TelemetryCyan
-                                    )
+                                    ModeSectionHeader("CAREER STAGES (${uiState.highestCareerStageCompleted}/${CareerCatalog.stages.size} CLEARED)")
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(CareerCatalog.stages) { stage ->
                                             val isUnlocked = stage.stageNumber <= uiState.highestCareerStageCompleted + 1
@@ -235,7 +251,7 @@ fun ModeSelectionScreen(
                                             Surface(
                                                 onClick = { if (isUnlocked) onSelectCareerStage(stage.stageNumber) },
                                                 enabled = isUnlocked,
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = RoundedCornerShape(13.dp),
                                                 color = when {
                                                     isSelected -> RacingRed.copy(alpha = 0.25f)
                                                     isUnlocked -> CarbonElevated
@@ -246,16 +262,16 @@ fun ModeSelectionScreen(
                                                     when {
                                                         isSelected -> RacingRedBright
                                                         isCompleted -> EmeraldCheck
-                                                        isUnlocked -> CarbonStroke
+                                                        isUnlocked -> MetallicRim
                                                         else -> CarbonStroke.copy(alpha = 0.4f)
                                                     }
                                                 ),
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
-                                                    .width(126.dp)
+                                                    .width(128.dp)
                                                     .testTag("career_stage_${stage.stageNumber}")
                                             ) {
-                                                Column(modifier = Modifier.padding(8.dp)) {
+                                                Column(modifier = Modifier.padding(9.dp)) {
                                                     Row(
                                                         modifier = Modifier.fillMaxWidth(),
                                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -287,12 +303,7 @@ fun ModeSelectionScreen(
                                         }
                                     }
                                 } else {
-                                    // Weather selector for active map
-                                    Text(
-                                        text = "WEATHER CONDITION (${previewMap.name.uppercase()})",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = TelemetryCyan
-                                    )
+                                    ModeSectionHeader("WEATHER CONDITION (${previewMap.name.uppercase()})")
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         WeatherType.entries.forEach { weather ->
                                             val compatible = weather in supportedWeather
@@ -315,11 +326,7 @@ fun ModeSelectionScreen(
                                         }
                                     }
 
-                                    Text(
-                                        text = "TIME OF DAY",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = TelemetryCyan
-                                    )
+                                    ModeSectionHeader("TIME OF DAY")
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TimeOfDay.entries.forEach { time ->
                                             val compatible = time in supportedTimes
@@ -343,11 +350,7 @@ fun ModeSelectionScreen(
                                     }
 
                                     if (activeMode == GameMode.FREE_DRIVE) {
-                                        Text(
-                                            text = "TRAFFIC DENSITY",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            color = EmeraldCheck
-                                        )
+                                        ModeSectionHeader("TRAFFIC DENSITY", accent = EmeraldCheck)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             TrafficDensity.entries.forEach { density ->
                                                 val selected = uiState.freeDriveTraffic == density
@@ -377,7 +380,8 @@ fun ModeSelectionScreen(
                                 subtitle = "${activeMode.title.uppercase()} • ${displayWeather.label.uppercase()} • ${displayTime.label.uppercase()}",
                                 icon = Icons.Filled.PlayArrow,
                                 onClick = onStartRaceClick,
-                                testTag = "mode_start_race_button"
+                                testTag = "mode_start_race_button",
+                                height = 60.dp
                             )
                         }
                     }
@@ -411,6 +415,33 @@ fun ModeSelectionScreen(
 }
 
 @Composable
+private fun ModeSectionHeader(
+    text: String,
+    accent: Color = TelemetryCyan
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 10.dp, height = 2.5.dp)
+                .clip(CircleShape)
+                .background(accent)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                letterSpacing = 1.1.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = accent
+        )
+    }
+}
+
+@Composable
 private fun ModeCardItem(
     mode: GameMode,
     selected: Boolean,
@@ -420,14 +451,32 @@ private fun ModeCardItem(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = if (selected) 8.dp else 3.dp,
+                shape = RoundedCornerShape(15.dp),
+                ambientColor = if (selected) mode.accentColor.copy(alpha = 0.25f) else Color.Black
+            )
             .testTag("mode_card_${mode.name.lowercase()}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(15.dp),
         color = if (selected) CarbonElevated else CarbonPanel,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) mode.accentColor else CarbonStroke)
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            brush = Brush.verticalGradient(
+                listOf(if (selected) mode.accentColor else MetallicRim, CarbonStroke)
+            )
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            mode.accentColor.copy(alpha = if (selected) 0.14f else 0.04f),
+                            Color.Transparent
+                        )
+                    )
+                )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -441,7 +490,7 @@ private fun ModeCardItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = mode.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite
                 )
                 Text(

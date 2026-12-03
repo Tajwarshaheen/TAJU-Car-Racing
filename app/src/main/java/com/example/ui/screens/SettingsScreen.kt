@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,8 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -54,9 +61,11 @@ import com.example.ui.components.AudioMixerCard
 import com.example.ui.components.MusicPlayerDialog
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
+import com.example.ui.theme.MetallicRim
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
@@ -92,11 +101,12 @@ fun SettingsScreen(
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
     var showMusicPlayerDialog by remember { mutableStateOf(false) }
+    val ambientPhase = rememberAmbientMenuPhase()
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -104,7 +114,7 @@ fun SettingsScreen(
 
         Column(
             modifier = Modifier
-                .widthIn(max = 1040.dp)
+                .widthIn(max = 1080.dp)
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
@@ -246,13 +256,18 @@ private fun DrivingCanvasCard(
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = CarbonPanel,
-            border = BorderStroke(1.dp, CarbonStroke),
-            modifier = Modifier.fillMaxWidth()
+            border = BorderStroke(
+                1.dp,
+                Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(8.dp, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(
                     text = stringResource(R.string.setting_control_scheme),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -283,7 +298,7 @@ private fun DrivingCanvasCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "Control Layout",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -323,7 +338,7 @@ private fun DrivingCanvasCard(
                     )
                     Text(
                         text = "${String.format(Locale.US, "%.2f", uiState.settings.steeringSensitivity)}x",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = TelemetryCyan
                     )
                 }
@@ -342,7 +357,7 @@ private fun DrivingCanvasCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = stringResource(R.string.setting_graphics),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -401,12 +416,24 @@ private fun ResetProgressSection(onResetClick: () -> Unit) {
 
 @Composable
 private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = 11.sp,
-            letterSpacing = 1.4.sp
-        ),
-        color = RacingRedBright
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 12.dp, height = 2.5.dp)
+                .clip(CircleShape)
+                .background(RacingRedBright)
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = RacingRedBright
+        )
+    }
 }

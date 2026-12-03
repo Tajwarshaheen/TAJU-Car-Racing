@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,15 +58,16 @@ import com.example.model.GameUiState
 import com.example.model.MissionsEngine
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
-import com.example.ui.theme.RacingRedBright
 import com.example.ui.theme.SteelMist
 import com.example.ui.theme.TelemetryCyan
 import java.text.NumberFormat
@@ -83,19 +86,20 @@ fun MissionsScreen(
     val today = MissionsEngine.currentEpochDay()
     val canClaimDaily = uiState.dailyLoginState.canClaimToday(today)
     val nextDay = uiState.dailyLoginState.nextDayIndex(today)
+    val ambientPhase = rememberAmbientMenuPhase()
 
     var selectedTab by rememberSaveable { mutableStateOf("DAILY") } // DAILY | WEEKLY | ACHIEVEMENTS
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 1140.dp)
+                .widthIn(max = 1160.dp)
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
@@ -113,12 +117,18 @@ fun MissionsScreen(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(13.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CarbonStroke)
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(listOf(CoinGold.copy(alpha = 0.6f), CarbonStroke))
+                    ),
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(13.dp))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .background(Brush.verticalGradient(listOf(CarbonElevated.copy(alpha = 0.6f), CarbonPanel)))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Filled.MonetizationOn, contentDescription = null, tint = CoinGold, modifier = Modifier.size(16.dp))
@@ -136,10 +146,21 @@ fun MissionsScreen(
 
             // 7-Day Daily Login Reward Strip
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = if (canClaimDaily) 10.dp else 4.dp,
+                        shape = RoundedCornerShape(17.dp),
+                        ambientColor = if (canClaimDaily) CoinGold.copy(alpha = 0.3f) else androidx.compose.ui.graphics.Color.Black
+                    ),
+                shape = RoundedCornerShape(17.dp),
                 color = CarbonPanel,
-                border = BorderStroke(1.dp, if (canClaimDaily) CoinGold.copy(alpha = 0.8f) else CarbonStroke)
+                border = BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(if (canClaimDaily) CoinGold.copy(alpha = 0.85f) else MetallicRim, CarbonStroke)
+                    )
+                )
             ) {
                 Row(
                     modifier = Modifier
@@ -320,16 +341,23 @@ private fun MissionProgressCard(
     onClaim: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(if (canClaim) 8.dp else 3.dp, RoundedCornerShape(15.dp)),
+        shape = RoundedCornerShape(15.dp),
         color = CarbonPanel,
         border = BorderStroke(
             1.dp,
-            when {
-                canClaim -> CoinGold
-                isClaimed -> EmeraldCheck.copy(alpha = 0.55f)
-                else -> CarbonStroke
-            }
+            Brush.verticalGradient(
+                listOf(
+                    when {
+                        canClaim -> CoinGold
+                        isClaimed -> EmeraldCheck.copy(alpha = 0.65f)
+                        else -> MetallicRim
+                    },
+                    CarbonStroke
+                )
+            )
         )
     ) {
         Row(
@@ -354,7 +382,11 @@ private fun MissionProgressCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(text = title, style = MaterialTheme.typography.titleMedium, color = PureWhite)
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = PureWhite
+                    )
                     Text(
                         text = progressText,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -370,16 +402,20 @@ private fun MissionProgressCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(7.dp)
                         .clip(CircleShape)
                         .background(CarbonVoid)
+                        .border(0.5.dp, CarbonStroke, CircleShape)
                 ) {
+                    val barColor = if (isCompleted) EmeraldCheck else TelemetryCyan
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .fillMaxHeight()
                             .clip(CircleShape)
-                            .background(if (isCompleted) EmeraldCheck else TelemetryCyan)
+                            .background(
+                                Brush.horizontalGradient(listOf(barColor.copy(alpha = 0.7f), barColor, PureWhite.copy(alpha = 0.8f)))
+                            )
                     )
                 }
             }
@@ -389,7 +425,7 @@ private fun MissionProgressCard(
                 modifier = Modifier
                     .height(48.dp)
                     .testTag(testTag),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CoinGold,
                     contentColor = CarbonVoid,

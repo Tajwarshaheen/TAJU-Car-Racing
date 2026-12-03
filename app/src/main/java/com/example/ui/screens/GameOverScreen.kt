@@ -34,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,12 +51,15 @@ import com.example.ui.components.TajuPrimaryButton
 import com.example.ui.components.TajuSecondaryButton
 import com.example.ui.components.TelemetryStatCard
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
+import com.example.ui.theme.PitCharcoal
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
@@ -73,6 +78,7 @@ fun GameOverScreen(
         uiState.lastSessionOutcome == RaceOutcome.FREE_ENDED
     val accentBorder = if (isVictory) EmeraldCheck else RacingRed
     val accentText = if (isVictory) EmeraldCheck else RacingRedBright
+    val ambientPhase = rememberAmbientMenuPhase()
 
     val distanceDisplay = if (uiState.lastSessionTargetMeters > 0) {
         "${uiState.lastSessionDistance} / ${uiState.lastSessionTargetMeters}m"
@@ -88,7 +94,7 @@ fun GameOverScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(16.dp),
         contentAlignment = Alignment.Center
@@ -97,17 +103,27 @@ fun GameOverScreen(
 
         Surface(
             modifier = Modifier
-                .widthIn(max = if (isLandscapeSplit) 820.dp else 480.dp)
+                .widthIn(max = if (isLandscapeSplit) 840.dp else 480.dp)
                 .fillMaxWidth()
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(24.dp),
+                    ambientColor = accentBorder.copy(alpha = 0.35f),
+                    spotColor = accentBorder.copy(alpha = 0.35f)
+                )
                 .testTag("game_over_card"),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(24.dp),
             color = CarbonPanel,
-            border = BorderStroke(1.5.dp, accentBorder.copy(alpha = 0.8f))
+            border = BorderStroke(
+                1.5.dp,
+                Brush.verticalGradient(listOf(accentBorder.copy(alpha = 0.9f), CarbonStroke))
+            )
         ) {
             if (isLandscapeSplit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(PitCharcoal, CarbonPanel)))
                         .verticalScroll(rememberScrollState())
                         .padding(22.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -183,7 +199,8 @@ fun GameOverScreen(
                             text = stringResource(R.string.action_restart),
                             icon = Icons.Filled.Refresh,
                             onClick = onRetryClick,
-                            testTag = "gameover_retry_button"
+                            testTag = "gameover_retry_button",
+                            height = 60.dp
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         TajuSecondaryButton(
@@ -271,6 +288,7 @@ fun GameOverScreen(
             } else {
                 Column(
                     modifier = Modifier
+                        .background(Brush.verticalGradient(listOf(PitCharcoal, CarbonPanel)))
                         .verticalScroll(rememberScrollState())
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -406,12 +424,15 @@ private fun ResultMiniPill(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CarbonElevated,
-        border = BorderStroke(1.dp, CarbonStroke)
+        border = BorderStroke(
+            1.dp,
+            Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+        )
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -422,7 +443,7 @@ private fun ResultMiniPill(
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold
                 ),
                 color = accent
@@ -437,9 +458,9 @@ private fun NotificationsBanner(notifications: List<String>) {
         modifier = Modifier
             .fillMaxWidth()
             .testTag("gameover_notifications_banner"),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(13.dp),
         color = EmeraldCheck.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, EmeraldCheck.copy(alpha = 0.65f))
+        border = BorderStroke(1.dp, EmeraldCheck.copy(alpha = 0.7f))
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

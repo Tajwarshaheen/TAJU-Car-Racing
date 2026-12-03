@@ -47,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,15 +70,20 @@ import com.example.ui.components.CarPreviewCanvas
 import com.example.ui.components.PerformanceStatBar
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
+import com.example.ui.theme.NitroViolet
+import com.example.ui.theme.PitCharcoal
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
+import com.example.ui.theme.RacingRedDark
 import com.example.ui.theme.SteelMist
 import com.example.ui.theme.TelemetryCyan
 import java.text.NumberFormat
@@ -98,6 +105,7 @@ fun CarCustomizationScreen(
     val carId = uiState.selectedCarId
     val baseCar = CarCatalog.getById(carId)
     val savedCustom = uiState.carCustomizations[carId] ?: CarCustomization()
+    val ambientPhase = rememberAmbientMenuPhase()
 
     var activeTab by rememberSaveable { mutableStateOf("UPGRADES") } // UPGRADES | STYLING
     var previewCustom by remember(carId, savedCustom) { mutableStateOf(savedCustom) }
@@ -107,7 +115,7 @@ fun CarCustomizationScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -115,7 +123,7 @@ fun CarCustomizationScreen(
 
         Column(
             modifier = Modifier
-                .widthIn(max = 1140.dp)
+                .widthIn(max = 1160.dp)
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
@@ -133,12 +141,18 @@ fun CarCustomizationScreen(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(13.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CarbonStroke)
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(listOf(CoinGold.copy(alpha = 0.6f), CarbonStroke))
+                    ),
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(13.dp))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .background(Brush.verticalGradient(listOf(CarbonElevated.copy(alpha = 0.6f), CarbonPanel)))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -171,10 +185,14 @@ fun CarCustomizationScreen(
                     Surface(
                         modifier = Modifier
                             .weight(0.95f)
-                            .fillMaxHeight(),
-                        shape = RoundedCornerShape(20.dp),
+                            .fillMaxHeight()
+                            .shadow(12.dp, RoundedCornerShape(22.dp)),
+                        shape = RoundedCornerShape(22.dp),
                         color = CarbonPanel,
-                        border = BorderStroke(1.5.dp, CarbonStroke)
+                        border = BorderStroke(
+                            1.5.dp,
+                            Brush.verticalGradient(listOf(TelemetryCyan.copy(alpha = 0.55f), CarbonStroke))
+                        )
                     ) {
                         Column(modifier = Modifier.fillMaxSize()) {
                             Box(
@@ -184,18 +202,27 @@ fun CarCustomizationScreen(
                             ) {
                                 CarPreviewCanvas(
                                     car = previewCar,
+                                    ambientPhase = ambientPhase,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .testTag("customize_live_preview")
                                 )
-                                Box(
+                                Row(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
                                         .padding(10.dp)
                                         .background(CarbonVoid.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
-                                        .border(1.dp, TelemetryCyan.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .border(1.dp, TelemetryCyan.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(TelemetryCyan)
+                                    )
                                     Text(
                                         text = "LIVE TUNING BAY",
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -206,17 +233,18 @@ fun CarCustomizationScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .background(Brush.verticalGradient(listOf(PitCharcoal, CarbonVoid)))
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    PerformanceStatBar("SPEED", previewCar.topSpeedStat, RacingRedBright, Modifier.weight(1f))
-                                    PerformanceStatBar("ACCEL", previewCar.accelerationStat, CoinGold, Modifier.weight(1f))
-                                    PerformanceStatBar("BRAKE", previewCar.brakingStat, EmeraldCheck, Modifier.weight(1f))
+                                    PerformanceStatBar("SPEED", previewCar.topSpeedStat, RacingRedBright, Modifier.weight(1f), largeReadout = true)
+                                    PerformanceStatBar("ACCEL", previewCar.accelerationStat, CoinGold, Modifier.weight(1f), largeReadout = true)
+                                    PerformanceStatBar("BRAKE", previewCar.brakingStat, EmeraldCheck, Modifier.weight(1f), largeReadout = true)
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    PerformanceStatBar("HANDLING", previewCar.handlingStat, TelemetryCyan, Modifier.weight(1f))
-                                    PerformanceStatBar("NITRO", previewCar.nitroStat, Color(0xFFA855F7), Modifier.weight(1f))
+                                    PerformanceStatBar("HANDLING", previewCar.handlingStat, TelemetryCyan, Modifier.weight(1f), largeReadout = true)
+                                    PerformanceStatBar("NITRO", previewCar.nitroStat, NitroViolet, Modifier.weight(1f), largeReadout = true)
                                 }
                             }
                         }
@@ -227,10 +255,14 @@ fun CarCustomizationScreen(
                 Surface(
                     modifier = Modifier
                         .weight(1.15f)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(20.dp),
+                        .fillMaxHeight()
+                        .shadow(12.dp, RoundedCornerShape(22.dp)),
+                    shape = RoundedCornerShape(22.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.5.dp, CarbonStroke)
+                    border = BorderStroke(
+                        1.5.dp,
+                        Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+                    )
                 ) {
                     Column(
                         modifier = Modifier
@@ -279,9 +311,18 @@ fun CarCustomizationScreen(
                                     val cost = CustomizationCatalog.upgradeCost(type, level)
                                     val canAfford = uiState.coins >= cost
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(15.dp),
                                         color = CarbonElevated,
-                                        border = BorderStroke(1.dp, CarbonStroke)
+                                        border = BorderStroke(
+                                            1.dp,
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    if (isMax) EmeraldCheck.copy(alpha = 0.6f) else MetallicRim,
+                                                    CarbonStroke
+                                                )
+                                            )
+                                        ),
+                                        modifier = Modifier.shadow(4.dp, RoundedCornerShape(15.dp))
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -293,24 +334,37 @@ fun CarCustomizationScreen(
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = type.label,
-                                                    style = MaterialTheme.typography.titleMedium,
+                                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                                     color = PureWhite
                                                 )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Spacer(modifier = Modifier.height(5.dp))
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
                                                     for (pip in 1..CustomizationCatalog.MAX_UPGRADE_LEVEL) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .width(22.dp)
-                                                                .height(6.dp)
+                                                                .width(24.dp)
+                                                                .height(7.dp)
                                                                 .clip(CircleShape)
-                                                                .background(if (pip <= level) TelemetryCyan else CarbonVoid)
+                                                                .background(
+                                                                    if (pip <= level) {
+                                                                        Brush.horizontalGradient(listOf(TelemetryCyan, PureWhite.copy(alpha = 0.85f)))
+                                                                    } else {
+                                                                        Brush.horizontalGradient(listOf(CarbonVoid, CarbonVoid))
+                                                                    }
+                                                                )
+                                                                .border(0.5.dp, CarbonStroke, CircleShape)
                                                         )
                                                     }
-                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Spacer(modifier = Modifier.width(6.dp))
                                                     Text(
                                                         text = "LV.$level/${CustomizationCatalog.MAX_UPGRADE_LEVEL}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold
+                                                        ),
                                                         color = if (isMax) EmeraldCheck else SteelMist
                                                     )
                                                 }
@@ -321,7 +375,7 @@ fun CarCustomizationScreen(
                                                 modifier = Modifier
                                                     .height(48.dp)
                                                     .testTag("upgrade_${type.name.lowercase()}"),
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = RoundedCornerShape(11.dp),
                                                 colors = ButtonDefaults.buttonColors(
                                                     containerColor = CoinGold,
                                                     contentColor = CarbonVoid,
@@ -345,7 +399,6 @@ fun CarCustomizationScreen(
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Paint Finishes
                                 SectionSubHeader("BODY PAINT (TAP TO PREVIEW)")
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(CustomizationCatalog.paints) { paint ->
@@ -373,7 +426,6 @@ fun CarCustomizationScreen(
                                     }
                                 }
 
-                                // Rim Styles
                                 SectionSubHeader("WHEEL RIMS")
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(RimStyle.entries) { rim ->
@@ -399,7 +451,6 @@ fun CarCustomizationScreen(
                                     }
                                 }
 
-                                // Spoilers
                                 SectionSubHeader("AERO & SPOILERS")
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(allowedSpoilers) { spoiler ->
@@ -425,7 +476,6 @@ fun CarCustomizationScreen(
                                     }
                                 }
 
-                                // Neon Underglow
                                 SectionSubHeader("NEON UNDERGLOW")
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(NeonColor.entries) { neon ->
@@ -450,7 +500,6 @@ fun CarCustomizationScreen(
                                     }
                                 }
 
-                                // Window Tint
                                 SectionSubHeader("WINDOW TINT")
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(WindowTint.entries) { tint ->
@@ -495,13 +544,25 @@ private fun TabButton(
         onClick = onClick,
         modifier = modifier
             .height(48.dp)
+            .shadow(if (selected) 6.dp else 2.dp, RoundedCornerShape(12.dp))
             .testTag(testTag),
         shape = RoundedCornerShape(12.dp),
         color = if (selected) RacingRed else CarbonElevated,
-        border = BorderStroke(1.dp, if (selected) RacingRedBright else CarbonStroke)
+        border = BorderStroke(
+            1.dp,
+            Brush.verticalGradient(
+                if (selected) listOf(PureWhite.copy(alpha = 0.35f), RacingRedBright)
+                else listOf(MetallicRim, CarbonStroke)
+            )
+        )
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (selected) Brush.linearGradient(listOf(RacingRedDark, RacingRed, RacingRedBright))
+                    else Brush.verticalGradient(listOf(CarbonElevated, CarbonPanel))
+                ),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -509,7 +570,10 @@ private fun TabButton(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                ),
                 color = PureWhite,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -520,11 +584,26 @@ private fun TabButton(
 
 @Composable
 private fun SectionSubHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.1.sp),
-        color = TelemetryCyan
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 10.dp, height = 2.5.dp)
+                .clip(CircleShape)
+                .background(TelemetryCyan)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            color = TelemetryCyan
+        )
+    }
 }
 
 @Composable
@@ -542,19 +621,23 @@ private fun StyleOptionChip(
     val borderColor = when {
         equipped -> EmeraldCheck
         previewing -> TelemetryCyan
-        else -> CarbonStroke
+        else -> MetallicRim
     }
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(13.dp),
         color = CarbonElevated,
-        border = BorderStroke(if (equipped || previewing) 1.5.dp else 1.dp, borderColor),
+        border = BorderStroke(
+            width = if (equipped || previewing) 1.5.dp else 1.dp,
+            brush = Brush.verticalGradient(listOf(borderColor, CarbonStroke))
+        ),
         modifier = Modifier
             .minimumInteractiveComponentSize()
+            .shadow(3.dp, RoundedCornerShape(13.dp))
             .clickable(onClick = onSelectOrBuy)
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

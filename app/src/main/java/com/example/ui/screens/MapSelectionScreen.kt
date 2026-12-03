@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,6 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,18 +63,23 @@ import com.example.R
 import com.example.model.GameMap
 import com.example.model.GameUiState
 import com.example.model.MapCatalog
+import com.example.model.WeatherCatalog
 import com.example.ui.components.MapPreviewCanvas
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
+import com.example.ui.theme.PitCharcoal
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
+import com.example.ui.theme.RacingRedDark
 import com.example.ui.theme.SteelMist
 import com.example.ui.theme.TelemetryCyan
 import java.text.NumberFormat
@@ -83,11 +97,12 @@ fun MapSelectionScreen(
     val unlockedCount = MapCatalog.maps.count { it.id in uiState.unlockedMapIds }
     var focusedMapId by rememberSaveable(uiState.selectedMapId) { mutableStateOf(uiState.selectedMapId) }
     val focusedMap = MapCatalog.getById(focusedMapId)
+    val ambientPhase = rememberAmbientMenuPhase()
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -95,7 +110,7 @@ fun MapSelectionScreen(
 
         Column(
             modifier = Modifier
-                .widthIn(max = 1140.dp)
+                .widthIn(max = 1160.dp)
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
@@ -113,12 +128,18 @@ fun MapSelectionScreen(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(13.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CarbonStroke)
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+                    ),
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(13.dp))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .background(Brush.verticalGradient(listOf(CarbonElevated.copy(alpha = 0.6f), CarbonPanel)))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -242,20 +263,28 @@ private fun MapRosterTile(
     onActionClick: () -> Unit
 ) {
     val canAfford = coinsAvailable >= map.unlockCost
-    val borderColor = when {
+    val topBorder = when {
         isSelected -> RacingRedBright
         isFocused -> TelemetryCyan
-        isUnlocked -> CarbonStroke
-        else -> CarbonStroke.copy(alpha = 0.6f)
+        isUnlocked -> MetallicRim
+        else -> CarbonStroke.copy(alpha = 0.65f)
     }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = if (isFocused || isSelected) 8.dp else 3.dp,
+                shape = RoundedCornerShape(15.dp),
+                ambientColor = if (isSelected) RacingRed.copy(alpha = 0.25f) else Color.Black
+            )
             .testTag("map_card_${map.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(15.dp),
         color = if (isFocused) CarbonElevated else CarbonPanel,
-        border = BorderStroke(if (isSelected || isFocused) 1.5.dp else 1.dp, borderColor),
+        border = BorderStroke(
+            width = if (isSelected || isFocused) 1.5.dp else 1.dp,
+            brush = Brush.verticalGradient(listOf(topBorder, CarbonStroke))
+        ),
         onClick = onFocus
     ) {
         Row(
@@ -268,15 +297,15 @@ private fun MapRosterTile(
             MapPreviewCanvas(
                 map = map,
                 modifier = Modifier
-                    .size(width = 72.dp, height = 46.dp)
+                    .size(width = 76.dp, height = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, CarbonStroke, RoundedCornerShape(10.dp))
+                    .border(1.dp, MetallicRim, RoundedCornerShape(10.dp))
             )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = map.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -316,7 +345,7 @@ private fun MapRosterTile(
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("select_map_${map.id}"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isUnlocked) RacingRed else CoinGold,
                     contentColor = if (isUnlocked) PureWhite else CarbonVoid,
@@ -347,12 +376,22 @@ private fun MapShowcasePanel(
     modifier: Modifier = Modifier
 ) {
     val canAfford = coinsAvailable >= map.unlockCost
+    val supportedWeather = WeatherCatalog.compatibleWeatherFor(map)
 
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.shadow(
+            elevation = 14.dp,
+            shape = RoundedCornerShape(22.dp),
+            ambientColor = if (isSelected) RacingRed.copy(alpha = 0.25f) else TelemetryCyan.copy(alpha = 0.16f)
+        ),
+        shape = RoundedCornerShape(22.dp),
         color = CarbonPanel,
-        border = BorderStroke(1.5.dp, if (isSelected) RacingRedBright else CarbonStroke)
+        border = BorderStroke(
+            1.5.dp,
+            Brush.verticalGradient(
+                listOf(if (isSelected) RacingRedBright else MetallicRim, CarbonStroke)
+            )
+        )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -360,9 +399,28 @@ private fun MapShowcasePanel(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                MapPreviewCanvas(
-                    map = map,
+                AnimatedContent(
+                    targetState = map.id,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+                    },
+                    label = "map_preview_transition",
                     modifier = Modifier.fillMaxSize()
+                ) { _ ->
+                    MapPreviewCanvas(
+                        map = map,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(
+                            Brush.verticalGradient(listOf(Color.Transparent, PitCharcoal.copy(alpha = 0.9f)))
+                        )
                 )
 
                 Row(
@@ -372,8 +430,15 @@ private fun MapShowcasePanel(
                         .background(CarbonVoid.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
                         .border(1.dp, map.difficulty.accentColor.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(map.difficulty.accentColor)
+                    )
                     Text(
                         text = "${map.difficulty.label} • ${if (map.isNight) "NIGHT" else "DAYLIGHT"}",
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -389,7 +454,10 @@ private fun MapShowcasePanel(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
-                            .background(RacingRed, RoundedCornerShape(8.dp))
+                            .background(
+                                Brush.horizontalGradient(listOf(RacingRedDark, RacingRedBright)),
+                                RoundedCornerShape(8.dp)
+                            )
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -435,21 +503,40 @@ private fun MapShowcasePanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(PitCharcoal, CarbonVoid)))
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = map.name,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = PureWhite
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "${map.subtitle} • Weather: ${com.example.model.WeatherCatalog.compatibleWeatherFor(map).joinToString(", ") { it.label }}",
+                    text = map.subtitle,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     color = SteelMist
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    supportedWeather.forEach { weather ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(CarbonElevated)
+                                .border(0.75.dp, TelemetryCyan.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = weather.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                color = TelemetryCyan
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
                 Button(
                     onClick = onActionClick,
                     enabled = if (isUnlocked) !isSelected else canAfford,

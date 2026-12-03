@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,15 +74,20 @@ import com.example.ui.components.CarPreviewCanvas
 import com.example.ui.components.PerformanceStatBar
 import com.example.ui.components.ScreenTopBar
 import com.example.ui.components.racingGridBackground
+import com.example.ui.components.rememberAmbientMenuPhase
 import com.example.ui.theme.CarbonElevated
 import com.example.ui.theme.CarbonPanel
 import com.example.ui.theme.CarbonStroke
 import com.example.ui.theme.CarbonVoid
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EmeraldCheck
+import com.example.ui.theme.MetallicRim
+import com.example.ui.theme.NitroViolet
+import com.example.ui.theme.PitCharcoal
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RacingRed
 import com.example.ui.theme.RacingRedBright
+import com.example.ui.theme.RacingRedDark
 import com.example.ui.theme.SteelMist
 import com.example.ui.theme.TelemetryCyan
 import java.text.NumberFormat
@@ -91,6 +106,7 @@ fun GarageScreen(
     val formatter = NumberFormat.getNumberInstance(Locale.US)
     var selectedCategory by rememberSaveable { mutableStateOf("All") }
     var focusedCarId by rememberSaveable(uiState.selectedCarId) { mutableStateOf(uiState.selectedCarId) }
+    val ambientPhase = rememberAmbientMenuPhase()
 
     val activeMap = MapCatalog.getById(uiState.selectedMapId)
     val unlockedCarsCount = CarCatalog.cars.count { it.id in uiState.unlockedCarIds }
@@ -106,7 +122,7 @@ fun GarageScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .racingGridBackground()
+            .racingGridBackground(ambientPhase)
             .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -114,11 +130,11 @@ fun GarageScreen(
 
         Column(
             modifier = Modifier
-                .widthIn(max = 1140.dp)
+                .widthIn(max = 1160.dp)
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
-            // Compact Top Header Row with Maps Shortcut + Car Count + Coins
+            // Top Header Row with Maps Shortcut + Car Count + Coins
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,13 +149,17 @@ fun GarageScreen(
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(13.dp),
                     color = CarbonElevated,
-                    border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.55f)),
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(listOf(TelemetryCyan.copy(alpha = 0.7f), CarbonStroke))
+                    ),
                     onClick = onOpenMapsClick,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .height(48.dp)
+                        .shadow(6.dp, RoundedCornerShape(13.dp), ambientColor = TelemetryCyan.copy(alpha = 0.2f))
                         .testTag("garage_maps_button")
                 ) {
                     Row(
@@ -165,12 +185,20 @@ fun GarageScreen(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(13.dp),
                     color = CarbonPanel,
-                    border = BorderStroke(1.dp, CarbonStroke)
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(listOf(MetallicRim, CarbonStroke))
+                    ),
+                    modifier = Modifier.shadow(6.dp, RoundedCornerShape(13.dp))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .background(
+                                Brush.verticalGradient(listOf(CarbonElevated.copy(alpha = 0.6f), CarbonPanel))
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -220,11 +248,28 @@ fun GarageScreen(
                             .testTag("garage_filter_${category.lowercase()}")
                             .minimumInteractiveComponentSize()
                             .height(48.dp)
+                            .shadow(
+                                elevation = if (isSelectedChip) 6.dp else 2.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                ambientColor = if (isSelectedChip) RacingRed.copy(alpha = 0.35f) else Color.Black
+                            )
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelectedChip) RacingRed else CarbonPanel)
+                            .background(
+                                if (isSelectedChip) {
+                                    Brush.linearGradient(listOf(RacingRedDark, RacingRed, RacingRedBright))
+                                } else {
+                                    Brush.verticalGradient(listOf(CarbonElevated.copy(alpha = 0.85f), CarbonPanel))
+                                }
+                            )
                             .border(
                                 width = 1.dp,
-                                color = if (isSelectedChip) RacingRedBright else CarbonStroke,
+                                brush = Brush.verticalGradient(
+                                    if (isSelectedChip) {
+                                        listOf(PureWhite.copy(alpha = 0.35f), RacingRedBright)
+                                    } else {
+                                        listOf(MetallicRim, CarbonStroke)
+                                    }
+                                ),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable { selectedCategory = category }
@@ -235,7 +280,8 @@ fun GarageScreen(
                             text = category.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
                             ),
                             color = if (isSelectedChip) PureWhite else SteelMist
                         )
@@ -286,6 +332,7 @@ fun GarageScreen(
                         isUnlocked = focusedUnlocked,
                         isSelected = focusedSelected,
                         coinsAvailable = uiState.coins,
+                        ambientPhase = ambientPhase,
                         onActionClick = {
                             if (focusedUnlocked) onSelectCar(focusedCar.id) else onPurchaseCar(focusedCar.id)
                         },
@@ -339,25 +386,41 @@ private fun GarageRosterTile(
     onActionClick: () -> Unit
 ) {
     val canAfford = coinsAvailable >= car.unlockCost
-    val borderColor = when {
+    val topBorder = when {
         isSelected -> RacingRedBright
         isFocused -> TelemetryCyan
-        isUnlocked -> CarbonStroke
-        else -> CarbonStroke.copy(alpha = 0.6f)
+        isUnlocked -> MetallicRim
+        else -> CarbonStroke.copy(alpha = 0.7f)
     }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .shadow(
+                elevation = if (isFocused || isSelected) 8.dp else 3.dp,
+                shape = RoundedCornerShape(15.dp),
+                ambientColor = if (isSelected) RacingRed.copy(alpha = 0.25f) else Color.Black
+            )
             .testTag("garage_car_${car.id}"),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(15.dp),
         color = if (isFocused) CarbonElevated else CarbonPanel,
-        border = BorderStroke(if (isSelected || isFocused) 1.5.dp else 1.dp, borderColor),
+        border = BorderStroke(
+            width = if (isSelected || isFocused) 1.5.dp else 1.dp,
+            brush = Brush.verticalGradient(listOf(topBorder, CarbonStroke))
+        ),
         onClick = onFocus
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            car.primaryColor.copy(alpha = if (isFocused) 0.14f else 0.06f),
+                            Color.Transparent
+                        )
+                    )
+                )
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -367,14 +430,16 @@ private fun GarageRosterTile(
                 modifier = Modifier
                     .size(width = 8.dp, height = 42.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(car.primaryColor)
-                    .border(1.dp, car.stripeColor.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                    .background(
+                        Brush.verticalGradient(listOf(car.primaryColor, car.stripeColor))
+                    )
+                    .border(1.dp, PureWhite.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
             )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = car.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = PureWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -415,7 +480,7 @@ private fun GarageRosterTile(
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("select_car_${car.id}"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(11.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isUnlocked) RacingRed else CoinGold,
                     contentColor = if (isUnlocked) PureWhite else CarbonVoid,
@@ -442,6 +507,7 @@ private fun GarageShowcasePanel(
     isUnlocked: Boolean,
     isSelected: Boolean,
     coinsAvailable: Int,
+    ambientPhase: Float,
     onActionClick: () -> Unit,
     onCustomizeClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -449,10 +515,19 @@ private fun GarageShowcasePanel(
     val canAfford = coinsAvailable >= car.unlockCost
 
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.shadow(
+            elevation = 14.dp,
+            shape = RoundedCornerShape(22.dp),
+            ambientColor = if (isSelected) RacingRed.copy(alpha = 0.3f) else Color.Black
+        ),
+        shape = RoundedCornerShape(22.dp),
         color = CarbonPanel,
-        border = BorderStroke(1.5.dp, if (isSelected) RacingRedBright else CarbonStroke)
+        border = BorderStroke(
+            1.5.dp,
+            Brush.verticalGradient(
+                listOf(if (isSelected) RacingRedBright else MetallicRim, CarbonStroke)
+            )
+        )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -460,19 +535,52 @@ private fun GarageShowcasePanel(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                CarPreviewCanvas(
-                    car = car,
+                AnimatedContent(
+                    targetState = car.id,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(220)) +
+                            slideInHorizontally(animationSpec = tween(220)) { it / 16 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(160)) +
+                                    slideOutHorizontally(animationSpec = tween(160)) { -it / 16 }
+                            )
+                    },
+                    label = "garage_car_transition",
                     modifier = Modifier.fillMaxSize()
-                )
+                ) { _ ->
+                    CarPreviewCanvas(
+                        car = car,
+                        ambientPhase = ambientPhase,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .background(
+                            Brush.verticalGradient(listOf(Color.Transparent, PitCharcoal.copy(alpha = 0.85f)))
+                        )
+                )
+
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
                         .background(CarbonVoid.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
-                        .border(1.dp, CarbonStroke, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .border(1.dp, TelemetryCyan.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(TelemetryCyan)
+                    )
                     Text(
                         text = car.category.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
@@ -485,7 +593,10 @@ private fun GarageShowcasePanel(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
-                            .background(RacingRed, RoundedCornerShape(8.dp))
+                            .background(
+                                Brush.horizontalGradient(listOf(RacingRedDark, RacingRedBright)),
+                                RoundedCornerShape(8.dp)
+                            )
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -531,12 +642,16 @@ private fun GarageShowcasePanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(PitCharcoal, CarbonVoid)))
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Text(
                     text = car.name,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 19.sp),
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    ),
                     color = PureWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -547,17 +662,17 @@ private fun GarageShowcasePanel(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    PerformanceStatBar("SPEED", car.topSpeedStat, RacingRedBright, Modifier.weight(1f))
-                    PerformanceStatBar("ACCEL", car.accelerationStat, CoinGold, Modifier.weight(1f))
-                    PerformanceStatBar("BRAKE", car.brakingStat, EmeraldCheck, Modifier.weight(1f))
+                    PerformanceStatBar("SPEED", car.topSpeedStat, RacingRedBright, Modifier.weight(1f), largeReadout = true)
+                    PerformanceStatBar("ACCEL", car.accelerationStat, CoinGold, Modifier.weight(1f), largeReadout = true)
+                    PerformanceStatBar("BRAKE", car.brakingStat, EmeraldCheck, Modifier.weight(1f), largeReadout = true)
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    PerformanceStatBar("HANDLING", car.handlingStat, TelemetryCyan, Modifier.weight(1f))
-                    PerformanceStatBar("NITRO", car.nitroStat, Color(0xFFA855F7), Modifier.weight(1f))
+                    PerformanceStatBar("HANDLING", car.handlingStat, TelemetryCyan, Modifier.weight(1f), largeReadout = true)
+                    PerformanceStatBar("NITRO", car.nitroStat, NitroViolet, Modifier.weight(1f), largeReadout = true)
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
